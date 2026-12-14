@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.svelte-kit/
+coverage/
+*.log
+
+# Secrets and runtime data – never in Git
+.env
+.env.*
+!.env.example
+deploy/data/
+deploy/backups/
+
+.DS_Store
+.idea/
