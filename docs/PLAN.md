@@ -175,7 +175,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 - **Teilnehmende:** zuerst Kader, dann Mannschaft, je mit Status.
 - **Mannschafts-PDF** (für alle): «Übungsablauf». Es wird nicht versioniert, ein neues PDF ersetzt das alte.
 - **Kader-Bereich**: dezent anders hinterlegt, mit 🔒-Symbol und der Beschriftung «Nur Kader sichtbar». Darin liegen:
-  - das Kader-Dokument (DOCX/PDF) mit Versionsliste;
+  - je nach Einstellung des Admins (siehe 7.1) das Kader-Dokument (DOCX/PDF) mit Versionsliste **oder** der Planungsstatus;
   - die ToDos. Sie erscheinen nur, wenn es welche gibt. Personen aus der Mannschaft sehen nur ihre eigenen ToDos, und diese ausserhalb des Kader-Bereichs.
   - die Kader-Notizen.
 - **Diskussion:** Knöpfe «Kader-Thread» und «Zug-Thread». Ein Thread existiert erst, wenn ihn jemand eröffnet.
@@ -240,14 +240,14 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 - **«In Fotos sichern»** öffnet das Teilen-Menü (iOS) bzw. lädt das Foto herunter (Android). Automatisches Speichern in die Galerie erlauben die Betriebssysteme bei WebApps **nicht**.
 - Auf iOS muss beim Hochladen in der Fotoauswahl unter «Optionen → Standort» der Standort aktiviert sein, sonst entfernt iOS die GPS-Daten. Die App zeigt dazu beim ersten Foto-Upload einen kurzen Hinweis. Das Verhalten wird in Meilenstein 3 getestet.
 - Das Upload-Limit ist hoch angesetzt, standardmässig 200 MB pro Datei; der Admin kann es ändern.
-- Fotos und Dateien werden wie alle Inhalte nach 2 Jahren gelöscht (siehe 7.1).
+- Fotos und Dateien werden wie alle Inhalte nach 2 Jahren gelöscht (siehe 7.2).
 
 ### 6.5 Privatsphäre
 
 - Gruppen und Einzelchats, in denen der Admin nicht Mitglied ist, sind für ihn in der App unsichtbar. Er sieht nur deren Anzahl.
 - Es gibt **keine** Ende-zu-Ende-Verschlüsselung. Wer direkten Zugriff auf das NAS oder die Datenbank hat, kann technisch alles lesen. Das wird so im Kleingedruckten erwähnt.
 
-## 7. Dokumente und Suche
+## 7. Dokumente, Planungsstatus und Suche
 
 - **Kader-Dokument (DOCX/PDF):** Jedes Hochladen erzeugt eine neue Version. Alle Versionen bleiben erhalten und sind mit Datum und Person aufgelistet. Jede Version ist herunterladbar und durchsuchbar.
 - **Mannschafts-PDF:** nur eine Datei. Beim Ersetzen wird die alte gelöscht.
@@ -256,7 +256,30 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   - Ergebnisse werden nach Bereichen gruppiert.
   - Es erscheint **nur, was die Person sehen darf.** Das wird serverseitig geprüft.
 
-### 7.1 Automatische Löschung nach 2 Jahren
+### 7.1 Planungsstatus statt Kader-Dokument
+
+Nicht jeder Zug arbeitet mit einem detaillierten Übungsprogramm als Dokument. Der Admin legt deshalb fest, was im Kader-Bereich eines Termins erscheint:
+
+- **Kader-Dokument** (Standard): wie oben beschrieben, mit Versionen;
+- **Planungsstatus:** Das Kader setzt nur den Stand der Übungsplanung.
+
+Für den Planungsstatus gilt:
+
+- Der Status ist wie das Kader-Dokument nur für das Kader sichtbar (inkl. Termin-Kader).
+- Jedes Kader kann ihn mit einem Tipp ändern. Unter dem Status steht, wer ihn wann zuletzt geändert hat.
+- Welche Status es gibt, definiert der Admin selbst: Name, Farbe, Reihenfolge und ob der Status «abgeschlossen» bedeutet. Vorbelegt sind:
+
+  | Status | Bedeutung |
+  |---|---|
+  | Offen | Noch niemand hat mit der Planung begonnen. Gilt für jeden neuen Termin. |
+  | In Planung | Jemand arbeitet am Übungsprogramm. |
+  | Zur Prüfung | Das Programm steht und wird im Kader abgestimmt. |
+  | Bereit | Die Übung ist fertig geplant (abgeschlossen). |
+
+- Ein Status lässt sich nur löschen, wenn kein Termin ihn verwendet. Sonst kann der Admin ihn deaktivieren: Er bleibt bei bestehenden Terminen sichtbar, ist aber nicht mehr wählbar.
+- Wechselt der Admin zwischen Dokument und Status, bleiben die Daten der anderen Variante erhalten und erscheinen wieder, wenn zurückgewechselt wird.
+
+### 7.2 Automatische Löschung nach 2 Jahren
 
 Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleiben.
 
@@ -366,6 +389,7 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 - **Termin-Kategorien:** Name, offiziell ja/nein, Farbe, Piktogramm. Piktogramme stammen aus einer eingebauten Symbol-Bibliothek oder sind eigene SVG/PNG-Dateien.
 - **Zusatzfelder**
 - **Standardeinstellungen für neue Benutzer**
+- **Kader-Bereich:** Kader-Dokument oder Planungsstatus; Liste der Planungsstatus
 - **Module ein/aus:** Chat, Dokumente in Terminen, Präsenzliste, ToDos. Ein deaktiviertes Modul verschwindet komplett aus der Oberfläche. Die Daten bleiben erhalten.
 - **Branding:** App-Name, 2 Primärfarben, Logo. Daraus werden das App-Icon und das Manifest automatisch erzeugt.
 - **Einladungen:** wer einladen darf
@@ -499,7 +523,7 @@ Weil die installierte Version immer sichtbar in `.env` steht, ist auch ein manue
 | Benutzer | `users` (inkl. Gruppe), `ranks` (inkl. Standard-Gruppe), `roles`, `role_permissions`, `user_permissions` (Rechte für einzelne Personen), `user_custom_fields`, `custom_field_values`, `kader_notes`, `kader_notes_log` |
 | Zugang | `sessions` (Geräte), `login_codes`, `invitations`, `push_subscriptions` |
 | Einstellungen | `settings` (global, Branding, Module, Standards), `user_settings`, `absences` |
-| Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `event_documents`, `document_versions` (inkl. extrahiertem Text), `team_pdfs`, `todos`, `attendance_lists`, `attendance_entries` |
+| Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `event_documents`, `document_versions` (inkl. extrahiertem Text), `planning_statuses`, `events.planning_status_id` (inkl. geändert von/am), `team_pdfs`, `todos`, `attendance_lists`, `attendance_entries` |
 | Chat | `chats` (Typ: zug/kader/gruppe/direkt/thread; `parent_chat_id`; `event_id`), `chat_members`, `messages`, `message_reactions`, `message_reads`, `attachments`, `polls`, `poll_votes` |
 | Betrieb | `notifications`, `notification_deliveries` (gesendet/zugestellt/fehlgeschlagen), `audit_log`, `update_history`, `backups` |
 
@@ -526,7 +550,7 @@ FwZugsApp/
 | M1 | Login per Code, Einladungen, Profile, Dienstgrade, Rollen/Rechte, Geräte, Personenliste mit Anruf, Branding, Module, Hell/Dunkel | Erstes Release 0.1.0 möglich |
 | M2 | Kategorien, Termine (mit/ohne Datum), Teilnahme, Terminliste, Kalender, Detailansicht, iCal-Abo | |
 | M3 | Chat: Zug/Kader/Gruppen/Direkt, Threads, Reaktionen, Umfragen, Medien/Galerie, Suche | |
-| M4 | Kader-Dokument mit Versionen, Mannschafts-PDF, Volltextsuche im Dokumentinhalt | |
+| M4 | Kader-Dokument mit Versionen oder Planungsstatus, Mannschafts-PDF, Volltextsuche im Dokumentinhalt | |
 | M5 | Push und Mail, Nachtruhe, Ferien, Erinnerungen, Absender-Hinweis, Push-Monitoring, Onboarding | |
 | M6 | ToDos, Präsenzliste | |
 | M7 | Updater, Backups, Aufräumjobs (2-Jahres-Löschung), Härtung, Betriebsanleitung | |
@@ -541,6 +565,6 @@ FwZugsApp/
 ## 19. Entscheide
 
 1. **Termine erstellen:** Standard ist nur Kader. Der Admin kann das Recht der ganzen Mannschaft oder einzelnen Personen geben (siehe 3.2).
-2. **2-Jahres-Löschung:** Sie betrifft alle Inhalte (Nachrichten, Fotos, Dateien, Termine), nur die Personen bleiben (siehe 7.1).
+2. **2-Jahres-Löschung:** Sie betrifft alle Inhalte (Nachrichten, Fotos, Dateien, Termine), nur die Personen bleiben (siehe 7.2).
 3. **Lizenz:** MIT.
 4. **Dienstgrad durch Kader:** Das Kader darf den Dienstgrad von Personen der Mannschaft ändern. Die Gruppe folgt automatisch dem neuen Dienstgrad, eine Beförderung zum Kader ist so bewusst möglich (siehe 10.1).
