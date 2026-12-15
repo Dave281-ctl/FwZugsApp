@@ -35,20 +35,21 @@ export async function savePhoto(a: Attachment) {
 }
 
 /** Upload with progress, which fetch does not offer. */
-export function upload(
-  chatId: string,
+export function upload<T = Attachment>(
+  method: 'POST' | 'PUT',
+  url: string,
   file: File,
   onProgress: (share: number) => void,
-): Promise<Attachment> {
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api/chats/${chatId}/attachments`);
+    xhr.open(method, url);
     xhr.setRequestHeader('x-fwzug', '1');
     xhr.responseType = 'json';
     xhr.upload.onprogress = (e) => onProgress(e.loaded / e.total);
     xhr.onerror = () => reject(new Error('Hochladen unterbrochen. Bist du online?'));
     xhr.onload = () => {
-      const body = xhr.response as (Attachment & { error?: string }) | null;
+      const body = xhr.response as (T & { error?: string }) | null;
       if (xhr.status === 200 && body) resolve(body);
       else if (xhr.status === 413 && !body) reject(new Error('Die Datei ist zu gross.'));
       else reject(new Error(body?.error ?? `Fehler ${xhr.status}`));

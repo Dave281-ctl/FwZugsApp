@@ -197,6 +197,19 @@ export const eventCategories = pgTable('event_categories', {
   createdAt: createdAt(),
 });
 
+/** Stages of planning an exercise, defined by the admin (plan 7.1). */
+export const planningStatuses = pgTable('planning_statuses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  color: text('color').notNull(),
+  /** «Abgeschlossen»: the planning is finished. */
+  done: boolean('done').notNull().default(false),
+  /** Inactive ones stay on their events, but cannot be chosen any more. */
+  active: boolean('active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: createdAt(),
+});
+
 /**
  * Dates and times are stored as local values (time zone of the app), so an exercise
  * at 19:30 stays at 19:30 when daylight saving time changes.
@@ -222,6 +235,14 @@ export const events = pgTable(
     inviteKader: boolean('invite_kader').notNull().default(false),
     inviteMannschaft: boolean('invite_mannschaft').notNull().default(false),
     kaderNotes: text('kader_notes'),
+    /** Plan 7.1; set to the first status when the event is created. */
+    planningStatusId: uuid('planning_status_id').references(() => planningStatuses.id, {
+      onDelete: 'restrict',
+    }),
+    planningChangedBy: uuid('planning_changed_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    planningChangedAt: timestamp('planning_changed_at', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -260,6 +281,41 @@ export const eventParticipants = pgTable(
     index('event_participants_user_idx').on(t.userId),
   ],
 );
+
+// --- Documents of events (plan 7) ---
+
+const documentFile = () => ({
+  /** Random file name below UPLOAD_DIR/documents. */
+  file: text('file').notNull(),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  size: bigint('size', { mode: 'number' }).notNull(),
+  /** Extracted text for the search; null if there is none (e.g. scans). */
+  text: text('text'),
+  uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+});
+
+/** Kader document: every upload is a new version, all of them stay. */
+export const documentVersions = pgTable(
+  'document_versions',
+  {
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    ...documentFile(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.version] })],
+);
+
+/** PDF for everyone who sees the event; a new one replaces the old one. */
+export const teamPdfs = pgTable('team_pdfs', {
+  eventId: uuid('event_id')
+    .primaryKey()
+    .references(() => events.id, { onDelete: 'cascade' }),
+  ...documentFile(),
+});
 
 // --- Custom person fields (plan 10.1) and Kader notes (plan 3.3) ---
 

@@ -131,10 +131,45 @@ export interface EventItem {
   kader: (PersonRef & { away: boolean })[];
 }
 
+export interface DocumentInfo {
+  name: string;
+  size: number;
+  createdAt: string;
+  uploadedBy: PersonRef | null;
+  isPdf?: boolean;
+}
+
+export interface KaderDocumentInfo extends DocumentInfo {
+  version: number;
+}
+
+export interface PlanningStatusDef {
+  id: string;
+  name: string;
+  color: string;
+  done: boolean;
+  active: boolean;
+}
+
+export interface PlanningInfo {
+  status: PlanningStatusDef | null;
+  changedAt: string | null;
+  changedBy: PersonRef | null;
+}
+
 export interface EventDetail extends EventItem {
   canEdit: boolean;
   participants: (PersonRef & { group: Group; status: Status; eventKader?: boolean })[];
-  kaderArea?: { notes: string | null; canEditNotes: boolean };
+  teamPdf: DocumentInfo | null;
+  canEditTeamPdf: boolean;
+  kaderArea?: {
+    notes: string | null;
+    canEdit: boolean;
+    /** What the admin chose (plan 7.1); null = documents are switched off. */
+    mode: 'document' | 'status' | null;
+    documents?: KaderDocumentInfo[];
+    planning?: PlanningInfo;
+  };
   invite?: {
     inviteKader: boolean;
     inviteMannschaft: boolean;

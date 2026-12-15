@@ -130,7 +130,7 @@
       files.push({ key, name: file.name, size: file.size, progress: 0, done: null });
       const entry = () => files.find((f) => f.key === key);
       try {
-        const done = await upload(chat.id, file, (share) => {
+        const done = await upload('POST', `/api/chats/${chat.id}/attachments`, file, (share) => {
           const f = entry();
           if (f) f.progress = share;
         });

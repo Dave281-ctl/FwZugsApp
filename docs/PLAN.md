@@ -36,7 +36,7 @@ Leitsätze:
 | Push | Web Push (VAPID), Schlüssel werden beim ersten Start erzeugt | Funktioniert auf Android und auf iOS ab 16.4 (nur als installierte WebApp) |
 | Mail | Nodemailer (SMTP) | |
 | Bilder | sharp | Erzeugt Vorschaubilder. Das Original bleibt byte-genau inkl. EXIF/GPS erhalten. |
-| Dokumente | pdf.js (Text aus PDF), mammoth (Text aus DOCX) | Für die Volltextsuche im Dokumentinhalt |
+| Dokumente | pdf.js (Text aus PDF), eigener kleiner Leser (Text aus DOCX) | Für die Volltextsuche im Dokumentinhalt. Läuft getrennt vom Server mit Zeit- und Speicherlimit. |
 
 Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 
@@ -275,7 +275,10 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 ## 7. Dokumente, Planungsstatus und Suche
 
 - **Kader-Dokument (DOCX/PDF):** Jedes Hochladen erzeugt eine neue Version. Alle Versionen bleiben erhalten und sind mit Datum und Person aufgelistet. Jede Version ist herunterladbar und durchsuchbar.
-- **Mannschafts-PDF:** nur eine Datei. Beim Ersetzen wird die alte gelöscht.
+  - Hochladen darf das Kader. Das Termin-Kader kann alle Versionen lesen, aber keine neue hochladen.
+  - Möglich sind DOCX und PDF. Das alte Word-Format (.doc) und Dateien mit Makros (.docm) werden abgelehnt.
+- **Mannschafts-PDF:** nur eine Datei. Beim Ersetzen wird die alte gelöscht. Hochladen darf das Kader und wer den Termin bearbeiten darf. Bei inoffiziellen Terminen heisst der Bereich «Programm» statt «Übungsablauf».
+- Eingescannte PDFs enthalten keinen Text. Die Suche findet dort nur den Dateinamen; die App weist beim Hochladen darauf hin.
 - **Globale Suche** über Termine, Chatnachrichten, Dokumentinhalte (alle Versionen, mit Hinweis «gefunden in Version 3»), Personen und ToDos.
   - Die Suche toleriert Umlaute und Tippfehler, z.B. findet «uebung» auch «Übung».
   - Ergebnisse werden nach Bereichen gruppiert.
@@ -291,7 +294,7 @@ Nicht jeder Zug arbeitet mit einem detaillierten Übungsprogramm als Dokument. D
 Für den Planungsstatus gilt:
 
 - Der Status ist wie das Kader-Dokument nur für das Kader sichtbar (inkl. Termin-Kader).
-- Jedes Kader kann ihn mit einem Tipp ändern. Unter dem Status steht, wer ihn wann zuletzt geändert hat.
+- Jedes Kader kann ihn mit einem Tipp ändern, das Termin-Kader kann ihn nur lesen. Unter dem Status steht, wer ihn wann zuletzt geändert hat.
 - Welche Status es gibt, definiert der Admin selbst: Name, Farbe, Reihenfolge und ob der Status «abgeschlossen» bedeutet. Vorbelegt sind:
 
   | Status | Bedeutung |
@@ -301,8 +304,9 @@ Für den Planungsstatus gilt:
   | Zur Prüfung | Das Programm steht und wird im Kader abgestimmt. |
   | Bereit | Die Übung ist fertig geplant (abgeschlossen). |
 
+- Neue Termine beginnen mit dem obersten wählbaren Status. Mindestens ein Status bleibt immer wählbar.
 - Ein Status lässt sich nur löschen, wenn kein Termin ihn verwendet. Sonst kann der Admin ihn deaktivieren: Er bleibt bei bestehenden Terminen sichtbar, ist aber nicht mehr wählbar.
-- Wechselt der Admin zwischen Dokument und Status, bleiben die Daten der anderen Variante erhalten und erscheinen wieder, wenn zurückgewechselt wird.
+- Wechselt der Admin zwischen Dokument und Status, bleiben die Daten der anderen Variante erhalten. Sie sind ausgeblendet, auch in der Suche, und erscheinen wieder, wenn zurückgewechselt wird.
 
 ### 7.2 Automatische Löschung nach 2 Jahren
 
@@ -548,7 +552,7 @@ Weil die installierte Version immer sichtbar in `.env` steht, ist auch ein manue
 | Benutzer | `users` (inkl. Gruppe), `ranks` (inkl. Standard-Gruppe), `roles`, `role_permissions`, `user_permissions` (Rechte für einzelne Personen), `user_custom_fields`, `custom_field_values`, `kader_notes`, `kader_notes_log` |
 | Zugang | `sessions` (Geräte), `login_codes`, `invitations`, `push_subscriptions` |
 | Einstellungen | `settings` (global, Branding, Module, Standards), `user_settings`, `absences` |
-| Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `event_documents`, `document_versions` (inkl. extrahiertem Text), `planning_statuses`, `events.planning_status_id` (inkl. geändert von/am), `team_pdfs`, `todos`, `attendance_lists`, `attendance_entries` |
+| Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `document_versions` (Kader-Dokument, inkl. extrahiertem Text), `planning_statuses`, `events.planning_status_id` (inkl. geändert von/am), `team_pdfs`, `todos`, `attendance_lists`, `attendance_entries` |
 | Chat | `chats` (Typ: zug/kader/gruppe/direkt/thread; `parent_chat_id`; `event_id`), `chat_members`, `messages`, `message_reactions`, `chat_reads` (bis wohin gelesen), `attachments`, `polls`, `poll_votes` |
 | Betrieb | `notifications`, `notification_deliveries` (gesendet/zugestellt/fehlgeschlagen), `audit_log`, `update_history`, `backups` |
 

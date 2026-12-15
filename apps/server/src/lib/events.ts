@@ -1,5 +1,6 @@
 import { asc, eq, inArray, type SQL } from 'drizzle-orm';
 import { can, type AuthUser } from '../auth/session.js';
+import type { Ctx } from '../context.js';
 import type { Db } from '../db/client.js';
 import {
   eventCategories,
@@ -10,6 +11,7 @@ import {
   type ParticipantStatus,
 } from '../db/schema.js';
 import { daysBetween, todayIn } from './dates.js';
+import { HttpError } from './http.js';
 
 export type EventRow = typeof events.$inferSelect;
 export type CategoryRow = typeof eventCategories.$inferSelect;
@@ -128,6 +130,13 @@ export function isVisible(viewer: AuthUser, e: LoadedEvent): boolean {
     (viewer.group === 'mannschaft' ? e.event.inviteMannschaft : e.event.inviteKader) ||
     participantOf(e, viewer.id) !== undefined
   );
+}
+
+/** Invisible events answer like missing ones, so nobody learns that they exist. */
+export async function requireEvent(ctx: Ctx, viewer: AuthUser, id: string): Promise<LoadedEvent> {
+  const [e] = await loadEvents(ctx.db, ctx.config.TZ, eq(events.id, id));
+  if (!e || !isVisible(viewer, e)) throw new HttpError(404, 'Termin nicht gefunden');
+  return e;
 }
 
 /** Persons of the Mannschaft with the right to create events only edit their own ones. */

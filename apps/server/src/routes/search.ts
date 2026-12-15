@@ -4,9 +4,18 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/session.js';
 import type { Ctx } from '../context.js';
-import { attachments, events, messages, ranks, users } from '../db/schema.js';
+import {
+  attachments,
+  documentVersions,
+  events,
+  messages,
+  ranks,
+  teamPdfs,
+  users,
+} from '../db/schema.js';
 import { accessibleChats } from '../lib/chats.js';
 import { isVisible, loadEvents, personRef, seesKaderArea, sortByDate } from '../lib/events.js';
+import { excerpt } from '../lib/excerpt.js';
 import { parse } from '../lib/http.js';
 import { eventCardDto } from '../lib/messages.js';
 import { getSetting } from '../lib/settings.js';
@@ -42,10 +51,10 @@ export function registerSearchRoutes(app: FastifyInstance, ctx: Ctx) {
     const viewer = requireUser(req);
     const { q } = parse(z.object({ q: z.string().trim().max(100) }), req.query);
     const words = q.split(/\s+/).filter(Boolean).slice(0, 8);
-    if (q.length < 2) return { events: [], people: [], messages: [] };
+    if (q.length < 2) return { events: [], people: [], documents: [], messages: [] };
 
     const open = matches(joined(events.title, events.subtitle, events.location), words);
-    const [eventHits, people, modules] = await Promise.all([
+    const [eventHits, people, modules, planning] = await Promise.all([
       db
         .select({ id: events.id, open: sql<boolean>`coalesce(${open}, false)` })
         .from(events)
@@ -72,6 +81,7 @@ export function registerSearchRoutes(app: FastifyInstance, ctx: Ctx) {
         .orderBy(users.sortOrder)
         .limit(LIMIT),
       getSetting(db, 'modules'),
+      getSetting(db, 'planning'),
     ]);
 
     const loaded =
@@ -94,8 +104,60 @@ export function registerSearchRoutes(app: FastifyInstance, ctx: Ctx) {
     return {
       events: sortByDate(visible).reverse().slice(0, LIMIT).map(eventCardDto),
       people: people.map(personRef),
+      documents: modules.documents ? await searchDocuments() : [],
       messages: modules.chat ? await searchMessages() : [],
     };
+
+    /** Names and contents. Of the Kader document, the newest version with a hit (plan 7). */
+    async function searchDocuments() {
+      const teamHits = await db
+        .select({ eventId: teamPdfs.eventId, name: teamPdfs.name, text: teamPdfs.text })
+        .from(teamPdfs)
+        .where(or(matches(teamPdfs.name, words), matches(teamPdfs.text, words)));
+      const kaderHits =
+        planning.mode === 'document'
+          ? await db
+              .selectDistinctOn([documentVersions.eventId], {
+                eventId: documentVersions.eventId,
+                version: documentVersions.version,
+                name: documentVersions.name,
+                text: documentVersions.text,
+                latest: sql<number>`(select max(v.version) from document_versions v where v.event_id = ${documentVersions.eventId})`,
+              })
+              .from(documentVersions)
+              .where(
+                or(matches(documentVersions.name, words), matches(documentVersions.text, words)),
+              )
+              .orderBy(documentVersions.eventId, desc(documentVersions.version))
+          : [];
+      const ids = [...new Set([...teamHits, ...kaderHits].map((h) => h.eventId))];
+      if (ids.length === 0) return [];
+      const found = sortByDate(await loadEvents(db, config.TZ, inArray(events.id, ids))).reverse();
+      return found
+        .filter((e) => isVisible(viewer, e))
+        .flatMap((e) => {
+          const team = teamHits.find((h) => h.eventId === e.event.id);
+          const kader = seesKaderArea(viewer, e)
+            ? kaderHits.find((h) => h.eventId === e.event.id)
+            : undefined;
+          return [
+            ...(kader
+              ? [{ ...kader, kind: 'kader' as const, outdated: kader.version < kader.latest }]
+              : []),
+            ...(team ? [{ ...team, kind: 'team' as const, version: null, outdated: false }] : []),
+          ].map((h) => ({
+            eventId: e.event.id,
+            eventTitle: e.event.title,
+            eventDate: e.event.date,
+            kind: h.kind,
+            name: h.name,
+            version: h.version,
+            outdated: h.outdated,
+            excerpt: excerpt(h.text ?? '', words),
+          }));
+        })
+        .slice(0, LIMIT);
+    }
 
     async function searchMessages() {
       const access = await accessibleChats(ctx, viewer);
