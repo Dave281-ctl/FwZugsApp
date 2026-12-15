@@ -31,7 +31,7 @@ export function registerMeRoutes(app: FastifyInstance, ctx: Ctx) {
         target: userSettings.userId,
         set: { theme: body.theme, updatedAt: sql`now()` },
       });
-    return body;
+    return { ok: true };
   });
 
   app.get('/api/me/devices', async (req) => {

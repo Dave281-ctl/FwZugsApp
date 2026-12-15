@@ -150,7 +150,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: Ctx) {
       if (values.length > 0) await tx.insert(groupPermissions).values(values);
     });
     await audit(ctx, req, { action: 'permissions.update', data: body });
-    return body;
+    return { ok: true };
   });
 
   app.get('/api/admin/users/:id/permissions', async (req) => {

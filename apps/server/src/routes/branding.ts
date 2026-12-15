@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Ctx } from '../context.js';
-import { parse } from '../lib/http.js';
+import { HttpError, parse } from '../lib/http.js';
 import {
   DEFAULT_LOGO_SVG,
   ICON_NAMES,
@@ -66,14 +66,17 @@ export function registerBrandingRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   app.get('/icons/:name', async (req, reply) => {
-    const { name } = parse(z.object({ name: z.enum(['logo.png', ...ICON_NAMES]) }), req.params);
+    const { name: requested } = parse(z.object({ name: z.string() }), req.params);
+    // Only names from the fixed list are used, never the value of the request
+    const name = ICON_NAMES.find((n) => n === requested);
+    if (!name && requested !== 'logo.png') throw new HttpError(404, 'Symbol nicht gefunden');
     const b = await getSetting(db, 'branding');
     const logo = b.logo
       ? await readFile(join(brandingDir, b.logo))
       : DEFAULT_LOGO_SVG(b.primaryColor);
 
     let png: Buffer;
-    if (name === 'logo.png') {
+    if (!name) {
       png = b.logo ? logo : await renderDefaultLogo(b.primaryColor);
     } else {
       // Icons are generated once per branding version and kept on disk
@@ -82,7 +85,7 @@ export function registerBrandingRoutes(app: FastifyInstance, ctx: Ctx) {
       if (existsSync(file)) {
         png = await readFile(file);
       } else {
-        png = await renderIcon(name as IconName, logo, b.secondaryColor);
+        png = await renderIcon(name, logo, b.secondaryColor);
         await mkdir(cacheDir, { recursive: true });
         await writeFile(file, png);
       }

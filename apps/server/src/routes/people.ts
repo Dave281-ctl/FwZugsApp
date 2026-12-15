@@ -145,7 +145,13 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/api/avatars/:name', async (req, reply) => {
     requireUser(req);
     const { name } = parse(z.object({ name: z.string().regex(AVATAR_NAME) }), req.params);
-    const stream = createReadStream(join(avatarDir, name));
+    // The path is built from the stored name, never from the request
+    const [owner] = await db
+      .select({ avatar: users.avatar })
+      .from(users)
+      .where(eq(users.avatar, name));
+    if (!owner?.avatar) throw new HttpError(404, 'Bild nicht gefunden');
+    const stream = createReadStream(join(avatarDir, owner.avatar));
     await new Promise<void>((resolve, reject) => {
       stream.once('open', () => resolve());
       stream.once('error', () => reject(new HttpError(404, 'Bild nicht gefunden')));
