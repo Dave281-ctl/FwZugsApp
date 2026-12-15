@@ -38,6 +38,18 @@ export const ICONS = {
   note: '<path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6"/>',
   fields: '<path d="M4 6h10M4 12h16M4 18h7M18 4v4M15 16v4"/>',
   tag: '<path d="M3 12V4h8l10 10-8 7z"/><circle cx="7.5" cy="8.5" r="1"/>',
+  send: '<path d="M4 12 20 4l-5 16-4-7z"/><path d="m11 13 9-9"/>',
+  attach:
+    '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>',
+  photo:
+    '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4 18 6-5 3 2 4-4 4 4"/>',
+  file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',
+  poll: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+  reply: '<path d="m9 6-5 5 5 5M4 11h9a7 7 0 0 1 7 7"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/>',
+  download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  smile:
+    '<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.5 2.5 2 4 2s3-.5 4-2M9 10v.1M15 10v.1"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

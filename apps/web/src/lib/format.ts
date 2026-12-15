@@ -66,3 +66,27 @@ export function formatWhen(e: When, today: string): string {
 /** «12.3.2027» for date values in custom fields. */
 export const formatFieldDate = (day: string) =>
   asDate(day).toLocaleDateString('de-CH', { timeZone: 'UTC' });
+
+const clock = new Intl.DateTimeFormat('de-CH', { hour: '2-digit', minute: '2-digit' });
+export const formatTime = (iso: string) => clock.format(new Date(iso));
+
+export function dayOf(iso: string): string {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+export function formatRelativeDay(day: string): string {
+  const today = localToday();
+  if (day === today) return 'Heute';
+  if (day === addDays(today, -1)) return 'Gestern';
+  return formatDay(day, today);
+}
+
+/** Today the time, otherwise the day; for lists. */
+export const formatWhenShort = (iso: string) =>
+  dayOf(iso) === localToday() ? formatTime(iso) : formatRelativeDay(dayOf(iso));
+
+/** «12.3.» */
+export const formatDayShort = (day: string) =>
+  `${Number(day.slice(8, 10))}.${Number(day.slice(5, 7))}.`;

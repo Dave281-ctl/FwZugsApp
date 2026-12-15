@@ -63,6 +63,7 @@ export interface Modules {
 export interface AppConfig {
   branding: Branding;
   modules: Modules;
+  maxUploadMb: number;
 }
 
 export interface Device {
@@ -157,4 +158,122 @@ export interface CustomFieldDef {
 export interface CustomField extends Omit<CustomFieldDef, 'visibility'> {
   value: FieldValue;
   editable: boolean;
+}
+
+export type ChatType = 'zug' | 'kader' | 'group' | 'direct' | 'thread';
+
+export interface LastMessage {
+  seq: number;
+  author: string | null;
+  own: boolean;
+  text: string;
+  kind: 'text' | 'event' | 'poll';
+  files: number;
+  deleted: boolean;
+  at: string;
+}
+
+export interface ChatItem {
+  id: string;
+  type: ChatType;
+  title: string;
+  person: PersonRef | null;
+  date: string | null;
+  last: (LastMessage & { thread: string | null }) | null;
+  activityAt: string;
+  unread: number;
+  mentioned: boolean;
+}
+
+export interface EventCardInfo {
+  id: string;
+  title: string;
+  date: string | null;
+  endDate: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  location: string | null;
+  category: Category;
+}
+
+export interface ThreadInfo {
+  id: string;
+  event: EventCardInfo;
+  count: number;
+  unread: number;
+  last: LastMessage;
+}
+
+export interface ChatDetail {
+  id: string;
+  type: ChatType;
+  title: string;
+  person: PersonRef | null;
+  unread: number;
+  readSeq: number;
+  canWrite: boolean;
+  canManage: boolean;
+  isOwner: boolean;
+  members: (PersonRef & { readSeq: number })[];
+  thread: { event: EventCardInfo; parentType: 'zug' | 'kader'; parentId: string | null } | null;
+  threads: ThreadInfo[];
+}
+
+export interface Attachment {
+  id: string;
+  isImage: boolean;
+  name: string;
+  mime: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  lat: number | null;
+  lon: number | null;
+  takenAt: string | null;
+}
+
+export interface MediaItem extends Attachment {
+  chatId: string;
+  messageId: string;
+  sentAt: string;
+  author: string | null;
+}
+
+export interface Message {
+  id: string;
+  seq: number;
+  chatId: string;
+  kind: 'text' | 'event' | 'poll';
+  author: PersonRef | null;
+  text: string;
+  createdAt: string;
+  editedAt: string | null;
+  deleted: boolean;
+  canDelete: boolean;
+  mentions: PersonRef[];
+  reactions: { emoji: string; person: PersonRef }[];
+  attachments: Attachment[];
+  replyTo: {
+    id: string;
+    seq: number;
+    author: PersonRef | null;
+    text: string;
+    kind: 'text' | 'event' | 'poll';
+    files: number;
+    deleted: boolean;
+    hidden: boolean;
+  } | null;
+  poll: {
+    multiple: boolean;
+    closed: boolean;
+    options: { text: string; voters: PersonRef[] }[];
+  } | null;
+  event: EventCardInfo | null;
+}
+
+export interface EventThread {
+  kind: 'zug' | 'kader';
+  id: string | null;
+  count: number;
+  unread: number;
 }

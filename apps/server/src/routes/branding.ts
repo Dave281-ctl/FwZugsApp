@@ -33,6 +33,7 @@ export function registerBrandingRoutes(app: FastifyInstance, ctx: Ctx) {
         logoUrl: `/icons/logo.png?v=${branding.version}`,
       },
       modules,
+      maxUploadMb: ctx.config.MAX_UPLOAD_MB,
     };
   });
 

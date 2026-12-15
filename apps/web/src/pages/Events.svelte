@@ -1,5 +1,6 @@
 <script lang="ts">
   import EventCard from '../components/EventCard.svelte';
+  import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
   import { localToday } from '../lib/format';
@@ -59,6 +60,7 @@
 <div class="page">
   <TopBar title={past ? 'Frühere Termine' : 'Termine'}>
     {#snippet actions()}
+      <a class="icon-btn" href="/suche" aria-label="Suchen"><Icon name="search" /></a>
       <button class="btn btn-text" onclick={toggle}>
         {past ? 'Zurück zu heute' : 'Frühere anzeigen'}
       </button>

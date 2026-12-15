@@ -3,8 +3,9 @@
   import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
+  import { navigate } from '../lib/router.svelte';
   import { formatDateTime, formatFieldDate } from '../lib/format';
-  import { can, displayName } from '../lib/state.svelte';
+  import { app, can, displayName } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
   import type { CustomField, Person } from '../lib/types';
 
@@ -22,6 +23,15 @@
   /** Kader only (plan 3.3). Others get no hint that notes exist. */
   let note = $state<Note | null>(null);
   let draft = $state<string | null>(null);
+
+  async function writeTo() {
+    try {
+      const chat = await api.post<{ id: string }>('/api/chats', { type: 'direct', userId: id });
+      navigate(`/chats/${chat.id}`);
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
+  }
 
   const loadNote = async () => (note = await api.get<Note>(`/api/people/${id}/kader-note`));
 
@@ -82,14 +92,19 @@
       </p>
     </div>
 
-    {#if person.phone}
-      <div class="actions">
+    <div class="actions">
+      {#if person.phone}
         <a class="btn btn-primary" href="tel:{tel(person.phone)}">
           <Icon name="phone" size={20} /> Anrufen
         </a>
         <a class="btn btn-outline" href="sms:{tel(person.phone)}">SMS</a>
-      </div>
-    {/if}
+      {/if}
+      {#if app.config?.modules.chat && person.isActive && id !== app.me?.id}
+        <button class="btn btn-outline" onclick={writeTo}>
+          <Icon name="chat" size={20} /> Chat
+        </button>
+      {/if}
+    </div>
 
     <div class="card">
       {#if person.phone}

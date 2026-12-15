@@ -1,8 +1,11 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
+  bigserial,
   boolean,
   check,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -14,6 +17,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -315,4 +319,181 @@ export const kaderNotesLog = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('kader_notes_log_user_idx').on(t.userId, t.createdAt)],
+);
+
+// --- Chat (plan 6) ---
+
+export const chatTypeEnum = pgEnum('chat_type', ['zug', 'kader', 'group', 'direct', 'thread']);
+export type ChatType = (typeof chatTypeEnum.enumValues)[number];
+
+export const chats = pgTable(
+  'chats',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    type: chatTypeEnum('type').notNull(),
+    /** Groups only. */
+    name: text('name'),
+    /** Threads: the Zug or Kader chat they belong to, and their event (plan 6.2). */
+    parentChatId: uuid('parent_chat_id').references((): AnyPgColumn => chats.id, {
+      onDelete: 'cascade',
+    }),
+    eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }),
+    /** Direct chats: both user ids, sorted. Makes sure there is only one per pair. */
+    directKey: text('direct_key'),
+    /** Groups: this person may remove others. */
+    ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
+    lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('chats_fixed_idx')
+      .on(t.type)
+      .where(sql`${t.type} in ('zug', 'kader')`),
+    uniqueIndex('chats_direct_idx').on(t.directKey),
+    uniqueIndex('chats_thread_idx').on(t.parentChatId, t.eventId),
+    check(
+      'chats_thread_check',
+      sql`(${t.type} = 'thread') = (${t.parentChatId} is not null and ${t.eventId} is not null)`,
+    ),
+  ],
+);
+
+/** Groups and direct chats only. Access to the others follows from permissions. */
+export const chatMembers = pgTable(
+  'chat_members',
+  {
+    chatId: uuid('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Earlier messages stay hidden, as known from WhatsApp. */
+    joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.chatId, t.userId] }),
+    index('chat_members_user_idx').on(t.userId),
+  ],
+);
+
+/** Everything up to this message has been read. */
+export const chatReads = pgTable(
+  'chat_reads',
+  {
+    chatId: uuid('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lastReadSeq: bigint('last_read_seq', { mode: 'number' }).notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.chatId, t.userId] })],
+);
+
+export const messageKindEnum = pgEnum('message_kind', ['text', 'event', 'poll']);
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Order of all messages; also used for paging and «read up to». */
+    seq: bigserial('seq', { mode: 'number' }).notNull(),
+    chatId: uuid('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    kind: messageKindEnum('kind').notNull().default('text'),
+    text: text('text').notNull().default(''),
+    mentions: jsonb('mentions').$type<string[]>().notNull().default([]),
+    replyToId: uuid('reply_to_id').references((): AnyPgColumn => messages.id, {
+      onDelete: 'set null',
+    }),
+    /** Event card (plan 6.2). */
+    eventId: uuid('event_id').references(() => events.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    /** Deleted messages keep their place, but their content is erased. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('messages_seq_idx').on(t.seq),
+    index('messages_chat_idx').on(t.chatId, t.seq),
+    index('messages_event_idx').on(t.eventId),
+  ],
+);
+
+/** One reaction per person and message (plan 6.3). */
+export const messageReactions = pgTable(
+  'message_reactions',
+  {
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: text('emoji').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.userId] })],
+);
+
+/** The question is the text of the message. */
+export const polls = pgTable('polls', {
+  messageId: uuid('message_id')
+    .primaryKey()
+    .references(() => messages.id, { onDelete: 'cascade' }),
+  options: jsonb('options').$type<string[]>().notNull(),
+  multiple: boolean('multiple').notNull().default(false),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+});
+
+export const pollVotes = pgTable(
+  'poll_votes',
+  {
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => polls.messageId, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Index into polls.options. */
+    option: integer('option').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.userId, t.option] })],
+);
+
+/** Photos and files. The original stays byte-identical, including EXIF and GPS (plan 6.4). */
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    chatId: uuid('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    /** Null between the upload and sending the message. */
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'cascade' }),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isImage: boolean('is_image').notNull(),
+    /** Random file name below UPLOAD_DIR/chat; previews add a suffix. */
+    file: text('file').notNull(),
+    name: text('name').notNull(),
+    mime: text('mime').notNull(),
+    size: bigint('size', { mode: 'number' }).notNull(),
+    width: integer('width'),
+    height: integer('height'),
+    lat: doublePrecision('lat'),
+    lon: doublePrecision('lon'),
+    /** Local time of the camera, e.g. 2026-12-15T19:30:00. */
+    takenAt: text('taken_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('attachments_message_idx').on(t.messageId),
+    index('attachments_chat_idx').on(t.chatId, t.createdAt),
+  ],
 );
