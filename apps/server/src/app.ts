@@ -35,6 +35,7 @@ import { registerMeRoutes } from './routes/me.js';
 import { registerMessageRoutes } from './routes/messages.js';
 import { registerPeopleRoutes } from './routes/people.js';
 import { registerSearchRoutes } from './routes/search.js';
+import { registerSystemRoutes } from './routes/system.js';
 import { registerTodoRoutes } from './routes/todos.js';
 
 export interface AppOptions {
@@ -130,7 +131,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerPeopleRoutes(app, opts.ctx);
   registerInvitationRoutes(app, opts.ctx);
   registerAdminRoutes(app, opts.ctx);
-  registerBrandingRoutes(app, opts.ctx);
+  registerBrandingRoutes(app, opts.ctx, opts.version);
   registerCategoryRoutes(app, opts.ctx);
   const notifier = new Notifier(opts.ctx, app.log);
   app.decorate('notifier', notifier);
@@ -150,6 +151,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerDocumentRoutes(app, opts.ctx);
   registerPlanningRoutes(app, opts.ctx);
   registerSearchRoutes(app, opts.ctx);
+  registerSystemRoutes(app, opts.ctx, opts.version);
   app.get(
     '/api/live',
     {

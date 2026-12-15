@@ -4,8 +4,10 @@ export const attachmentUrl = (a: { id: string }, variant: 'thumb' | 'preview' | 
   `/api/attachments/${a.id}/${variant}`;
 
 export function formatSize(bytes: number): string {
+  if (bytes === 0) return '0 KB';
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 /**

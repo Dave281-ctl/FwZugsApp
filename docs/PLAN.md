@@ -493,6 +493,8 @@ Durchblättern lässt sich das Onboarding mit Wischen oder Tippen. Unter «Ich �
 ### Login
 
 - Rate-Limits auf Code-Anfrage und -Prüfung, gestaffelte Sperren und ein Protokoll fehlgeschlagener Versuche.
+  - Nach 10 falschen Codes in einer Stunde oder 20 an einem Tag gibt es für diese Adresse keinen neuen Code. Die Antwort ist dieselbe wie sonst.
+  - Protokoll und IP-Adressen werden nach 90 Tagen gelöscht.
 - Es gibt keine Passwörter, die gestohlen werden könnten.
 
 ### Uploads
@@ -504,11 +506,13 @@ Durchblättern lässt sich das Onboarding mit Wischen oder Tippen. Unter «Ich �
 ### Container
 
 - Die App läuft als Nicht-root-Benutzer, mit read-only Dateisystem, `no-new-privileges` und `cap_drop: ALL`.
-- Ressourcenlimits schützen das NAS.
+- Speicherlimits schützen das NAS.
 
 ### Updater
 
-- Der Updater spricht **nicht** direkt mit dem Docker-Socket, sondern über `docker-socket-proxy`. Der Proxy erlaubt nur die nötigen API-Aufrufe.
+- Der Updater spricht **nicht** direkt mit dem Docker-Socket, sondern über `docker-socket-proxy`. Der Proxy erlaubt nur die nötigen API-Aufrufe (Container, Images, Netzwerke).
+- ⚠ Wer Container erstellen darf, hat faktisch Root-Rechte auf dem NAS, auch über den Proxy. Darum liegt er in einem Netz, in dem nur der Updater ist, und der Updater ist standardmässig aus.
+- Updater und App weisen sich mit `UPDATER_TOKEN` aus. Über den Reverse Proxy ist diese Schnittstelle nicht erreichbar.
 
 ### Geheimnisse
 
@@ -520,7 +524,7 @@ Durchblättern lässt sich das Onboarding mit Wischen oder Tippen. Unter «Ich �
 - Dependabot, CodeQL und ein Image-Scan (Trivy) laufen in GitHub Actions.
 - Basis-Images werden auf Versionen fixiert.
 
-### Empfehlungen für DSM (Doku im README)
+### Empfehlungen für DSM (ausführlich in [BETRIEB.md](BETRIEB.md))
 
 - Firewall: nur 443 offen
 - Automatische Sperre aktiv
@@ -542,24 +546,29 @@ Durchblättern lässt sich das Onboarding mit Wischen oder Tippen. Unter «Ich �
 | Workflow | Auslöser | Was passiert |
 |---|---|---|
 | `ci.yml` | Push und PR | Lint, Typprüfung, Tests, Test-Build |
-| `release.yml` | Release veröffentlicht | Image für `linux/amd64` bauen, Push nach `ghcr.io/dave281-ctl/fwzugsapp` mit den Tags `X.Y.Z` und `X.Y`; zusätzlich das Updater-Image |
+| `release.yml` | Release veröffentlicht | Image für `linux/amd64` bauen, Push nach `ghcr.io/dave281-ctl/fwzugsapp` mit den Tags `X.Y.Z` und `X.Y`; zusätzlich `fwzugsapp-updater` mit `X.Y.Z` und `latest` |
 
 ### 14.3 Auto-Update (jede Nacht 03:00, Zeitzone Europe/Zurich)
 
-1. Der Updater liest die Regel aus der App. Mögliche Werte: aus, nur Patch, Patch und Minor, alle.
+1. Der Updater holt sich die Regel aus der App. Mögliche Werte: aus, nur Patch (Standard), Patch und Minor, alle. Der Admin kann eine Version auch sofort installieren.
 2. Er liest die verfügbaren Versionen von GHCR und wählt die höchste erlaubte.
 3. Gibt es eine neuere Version:
-   1. Die App erstellt ein DB-Backup.
-   2. Der Updater setzt `APP_VERSION` in `.env` und ruft `docker compose up -d app` auf.
-   3. Er wartet auf den Healthcheck.
-4. Schlägt der Healthcheck fehl, wird die alte Version wieder gestartet und das Backup zurückgespielt.
-5. Das Ergebnis erscheint im Admin-Bereich. Der Admin erhält eine Mail, wenn ein Update fehlschlägt.
+   1. Der Updater lädt das Image, die App erstellt ein DB-Backup.
+   2. Er ersetzt den Container der App durch einen gleichen mit der neuen Version. Dafür spricht er direkt mit der Docker Engine API: Das geht auch mit dem älteren Docker von DSM.
+   3. Er wartet auf den Healthcheck und setzt dann `APP_VERSION` in `.env`.
+4. Schlägt der Healthcheck fehl, wird das Backup zurückgespielt und die alte Version wieder gestartet. Eine misslungene Version wird nachts nicht nochmals versucht.
+5. Wird ein Update unterbrochen, z.B. durch einen Stromausfall, bringt der Updater es beim nächsten Start zu Ende oder nimmt es zurück.
+6. Das Ergebnis erscheint im Admin-Bereich. Der Admin erhält eine Mail, wenn ein Update fehlschlägt.
 
 Weil die installierte Version immer sichtbar in `.env` steht, ist auch ein manuelles Zurücksetzen einfach.
 
 ### 14.4 Backups
 
 - Täglich um 02:30 erstellt die App einen DB-Dump in `./backups`. Er wird 30 Tage aufbewahrt; das ist einstellbar.
+  - Die drei neusten bleiben immer. Ein verpasstes Backup wird beim Start nachgeholt, ein misslungenes stündlich wiederholt; der Admin erhält eine Mail.
+  - Die Liste ist der Ordner selbst, eine Tabelle gibt es dafür nicht.
+  - Wiederherstellen: `node dist/restore.js <Datei>` bei gestoppter App, alles oder nichts.
+- Nach dem Backup räumt die App auf (2-Jahres-Löschung und kurzlebige Daten).
 - Uploads liegen unter `./data/uploads`.
 - Den ganzen Ordner sichert Hyper Backup.
 
@@ -570,9 +579,9 @@ Weil die installierte Version immer sichtbar in `.env` steht, ist auch ein manue
 | Benutzer | `users` (inkl. Gruppe), `ranks` (inkl. Standard-Gruppe), `roles`, `role_permissions`, `user_permissions` (Rechte für einzelne Personen), `user_custom_fields`, `custom_field_values`, `kader_notes`, `kader_notes_log` |
 | Zugang | `sessions` (Geräte), `login_codes`, `invitations`, `push_subscriptions` |
 | Einstellungen | `settings` (global, Branding, Module, Standards), `user_settings`, `absences` |
-| Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `document_versions` (Kader-Dokument, inkl. extrahiertem Text), `planning_statuses`, `events.planning_status_id` (inkl. geändert von/am), `team_pdfs`, `todos`, `attendance_entries` (Person oder Besucher, Start/Ende) |
+| Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `document_versions` (Kader-Dokument, inkl. extrahiertem Text), `planning_statuses`, `events.planning_status_id` (inkl. geändert von/am), `team_pdfs`, `todos`, `attendance_entries` (Person oder Gast, Start/Ende) |
 | Chat | `chats` (Typ: zug/kader/gruppe/direkt/thread; `parent_chat_id`; `event_id`), `chat_members`, `messages`, `message_reactions`, `chat_reads` (bis wohin gelesen), `attachments`, `polls`, `poll_votes` |
-| Betrieb | `notifications`, `notification_deliveries` (gesendet/zugestellt/fehlgeschlagen), `audit_log`, `update_history`, `backups` |
+| Betrieb | `notifications`, `notification_deliveries` (gesendet/zugestellt/fehlgeschlagen), `audit_log`, `update_history` |
 
 ## 16. Repo-Struktur
 

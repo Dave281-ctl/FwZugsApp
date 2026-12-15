@@ -34,6 +34,11 @@ const schema = z.object({
   /** Time zone for «today», reminders and the calendar subscription. */
   TZ: z.string().default('Europe/Zurich'),
   UPLOAD_DIR: z.string().default('./data/uploads'),
+  /** Backups of the database; without it none are made (local development). */
+  BACKUP_DIR: optional(z.string()),
+  BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+  /** Shared secret with the updater; without it updates are only possible by hand. */
+  UPDATER_TOKEN: optional(z.string()),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(200),
   SMTP_HOST: optional(z.string()),
   SMTP_PORT: z.coerce.number().int().positive().default(587),

@@ -73,7 +73,49 @@ export interface ContactButtons {
   mention: boolean;
 }
 
+export type UpdateRule = 'off' | 'patch' | 'minor' | 'all';
+
+export interface SystemInfo {
+  version: string;
+  updates: {
+    rule: UpdateRule;
+    /** The updater has asked within the last minutes. */
+    active: boolean;
+    /** There is a usable UPDATER_TOKEN. */
+    configured: boolean;
+    checkedAt: string | null;
+    error: string | null;
+    installing: string | null;
+    newest: string | null;
+    /** What the rule installs next. */
+    next: string | null;
+    history: {
+      id: string;
+      from: string;
+      to: string;
+      ok: boolean;
+      error: string | null;
+      at: string;
+    }[];
+  };
+  backups: {
+    enabled: boolean;
+    keepDays: number;
+    list: { file: string; kind: string; size: number; at: string }[];
+  };
+}
+
+export interface StorageInfo {
+  database: number;
+  chat: number;
+  documents: number;
+  other: number;
+  backups: number;
+  free: number | null;
+}
+
 export interface AppConfig {
+  version: string;
   contact: ContactButtons;
   branding: Branding;
   modules: Modules;

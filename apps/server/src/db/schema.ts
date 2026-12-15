@@ -696,3 +696,15 @@ export const notificationDeliveries = pgTable(
     index('notification_deliveries_created_idx').on(t.createdAt),
   ],
 );
+
+// --- Operation (plan 14) ---
+
+/** What the updater did. */
+export const updateHistory = pgTable('update_history', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  fromVersion: text('from_version').notNull(),
+  toVersion: text('to_version').notNull(),
+  ok: boolean('ok').notNull(),
+  error: text('error'),
+  createdAt: createdAt(),
+});

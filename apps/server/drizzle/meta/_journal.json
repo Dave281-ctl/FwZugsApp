@@ -78,6 +78,13 @@
       "when": 1797345143131,
       "tag": "0010_m6_todos_praesenz",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797346461788,
+      "tag": "0011_m7_betrieb",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,7 @@ const rootPkg = JSON.parse(await readFile(new URL('../../package.json', import.m
 const version = process.env.APP_VERSION || rootPkg.version;
 
 await build({
-  entryPoints: ['src/server.ts', 'src/healthcheck.ts', 'src/extractWorker.ts'],
+  entryPoints: ['src/server.ts', 'src/healthcheck.ts', 'src/restore.ts', 'src/extractWorker.ts'],
   outdir: 'dist',
   bundle: true,
   platform: 'node',

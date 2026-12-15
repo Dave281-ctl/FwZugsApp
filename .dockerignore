@@ -9,3 +9,4 @@ docs
 *.md
 .env
 .env.*
+updater/src

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { and, desc, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/session.js';
@@ -7,19 +7,12 @@ import type { Ctx } from '../context.js';
 import { attachments, events, messages, users } from '../db/schema.js';
 import { accessibleChats, requireChat, requireChatModule, type ChatAccess } from '../lib/chats.js';
 import { isVisible, loadEvents } from '../lib/events.js';
-import {
-  chatDir,
-  contentDisposition,
-  openFile,
-  PREVIEWS,
-  removeFiles,
-  storeUpload,
-} from '../lib/files.js';
+import { chatDir, contentDisposition, openFile, PREVIEWS, storeUpload } from '../lib/files.js';
 import { HttpError, parse } from '../lib/http.js';
 import { attachmentDto } from '../lib/messages.js';
+import { removeAbandonedUploads } from '../lib/retention.js';
 
 const idParam = z.object({ id: z.uuid() });
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function registerAttachmentRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, config } = ctx;
@@ -30,7 +23,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, ctx: Ctx) {
     await requireChatModule(ctx);
     const { id } = parse(idParam, req.params);
     await requireChat(ctx, viewer, id);
-    await removeAbandoned();
+    await removeAbandonedUploads(ctx);
     const part = await req.file();
     if (!part) throw new HttpError(400, 'Keine Datei erhalten');
     const stored = await storeUpload(config, part);
@@ -41,23 +34,6 @@ export function registerAttachmentRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!row) throw new Error('Datei nicht gespeichert');
     return attachmentDto(row);
   });
-
-  /** Uploads that were never sent. */
-  async function removeAbandoned() {
-    const gone = await db
-      .delete(attachments)
-      .where(
-        and(
-          isNull(attachments.messageId),
-          lt(attachments.createdAt, new Date(Date.now() - DAY_MS)),
-        ),
-      )
-      .returning({ file: attachments.file });
-    await removeFiles(
-      config,
-      gone.map((g) => g.file),
-    );
-  }
 
   app.get('/api/attachments/:id/:variant', async (req, reply) => {
     const viewer = requireUser(req);

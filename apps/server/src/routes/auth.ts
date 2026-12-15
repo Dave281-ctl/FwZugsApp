@@ -21,6 +21,12 @@ const MAX_ATTEMPTS = 5;
 const CODES_PER_WINDOW = 3;
 const WINDOW_MS = 15 * 60 * 1000;
 
+/** Guessing gets slower and slower (plan 13): [wrong codes, within, then no new code]. */
+const LOCKS: [number, number][] = [
+  [10, 60 * 60 * 1000],
+  [20, 24 * 60 * 60 * 1000],
+];
+
 const WRONG_CODE = 'Der Code ist falsch oder abgelaufen.';
 
 export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -47,7 +53,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx) {
               gt(loginCodes.createdAt, new Date(Date.now() - WINDOW_MS)),
             ),
           );
-        if ((recent?.count ?? 0) < CODES_PER_WINDOW) {
+        if ((recent?.count ?? 0) < CODES_PER_WINDOW && !(await isLocked(email))) {
           const code = generateCode();
           await db.insert(loginCodes).values({
             email,
@@ -67,6 +73,26 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx) {
       return { ok: true };
     },
   );
+
+  /** Counts wrong codes, not requests: nobody can lock out others by asking for codes. */
+  async function isLocked(email: string): Promise<boolean> {
+    for (const [max, time] of LOCKS) {
+      const [row] = await db
+        .select({
+          wrong: sql<number>`coalesce(sum(least(${loginCodes.attempts}, ${MAX_ATTEMPTS})), 0)::int`,
+        })
+        .from(loginCodes)
+        .where(
+          and(
+            eq(loginCodes.email, email),
+            isNull(loginCodes.usedAt),
+            gt(loginCodes.createdAt, new Date(Date.now() - time)),
+          ),
+        );
+      if ((row?.wrong ?? 0) >= max) return true;
+    }
+    return false;
+  }
 
   app.post(
     '/api/auth/verify',

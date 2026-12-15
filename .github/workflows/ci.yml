@@ -44,6 +44,12 @@ jobs:
           npm run db:generate
           git status --porcelain apps/server/drizzle
           test -z "$(git status --porcelain apps/server/drizzle)"
+      - name: Backup-Programme von Postgres 16
+        # The version of the database, as in the image; Ubuntu may have an older one
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
       - run: npm test
         env:
           TEST_DATABASE_URL: postgres://fwzug:fwzug@localhost:5432/fwzug_test
@@ -73,11 +79,26 @@ jobs:
           docker run -d --name db --network smoke -e POSTGRES_USER=fwzug -e POSTGRES_PASSWORD=fwzug -e POSTGRES_DB=fwzug postgres:16-alpine
           docker run -d --name app --network smoke --restart on-failure:10 -p 3000:3000 -e DATABASE_URL=postgres://fwzug:fwzug@db:5432/fwzug -e APP_SECRET=ci-only-0123456789abcdef0123456789abcdef -e PUBLIC_URL=https://fwzug.example.ch fwzugsapp:ci
           curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:3000/api/health || { docker logs app; exit 1; }
+          docker exec app pg_dump --version
       - name: Trivy-Scan
         # Pinned to a commit: action tags have been hijacked before
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: fwzugsapp:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Updater-Image startet
+        # Without settings it must say what is missing
+        run: |
+          docker build -t fwzugsapp-updater:ci updater
+          docker run --rm -d --name updater fwzugsapp-updater:ci
+          for i in $(seq 10); do docker logs updater | grep -q 'UPDATER_TOKEN fehlt' && exit 0; sleep 1; done
+          docker logs updater; exit 1
+      - name: Trivy-Scan Updater
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: fwzugsapp-updater:ci
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'
