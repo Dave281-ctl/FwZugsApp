@@ -1,6 +1,6 @@
 {
   "name": "fwzugsapp",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": true,
   "description": "PWA für einen Feuerwehrzug: Termine, Chat, Dokumente und Präsenz",
   "license": "MIT",
