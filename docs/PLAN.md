@@ -155,9 +155,14 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
     - abgemeldet: stark abgeschwächt;
     - nicht eingeplant: erscheint nicht.
   - **Zeile 3:** Untertitel (optional).
-- **Termine ohne Datum** werden nach ihrem «relevant ab»-Datum einsortiert und bis zum «relevant bis»-Datum angezeigt. Je näher das «relevant bis» rückt, desto auffälliger werden sie (Farben siehe Kapitel 11):
+- **Reihenfolge oben in der Liste:**
+  1. **Termine von heute** stehen immer zuoberst. So sieht man am Durchführungstag die aktuelle Übung als Erstes.
+  2. **Termine ohne Datum**, deren «relevant ab» erreicht ist, folgen direkt darunter. Sie sind eine Erinnerung ans Kader, dass diese Termine noch geplant werden müssen. Wer am nächsten am «relevant bis» ist, steht zuerst.
+  3. Danach folgen die kommenden Termine mit Datum, chronologisch.
+- **Termine ohne Datum** erscheinen ab ihrem «relevant ab» und bis zu ihrem «relevant bis». Je näher das «relevant bis» rückt, desto auffälliger werden sie (Farben siehe Kapitel 11):
   - ab 7 Tage vorher: **Wichtig** (❗ Orange);
   - ab 3 Tage vorher: **Dringend** (⚠ Rot).
+- Termine mit Datum bekommen keine Hervorhebung als Wichtig oder Dringend.
 - **Kategorien** unterscheiden sich nur dezent: Piktogramm und eine schmale farbige Kante links. Offizielle Termine haben eine geschlossene Kante, inoffizielle eine gestrichelte.
 - **Selbst wählbar** unter «Ich → Darstellung Terminliste»: Avatare, Untertitel, Ort, meine ToDos, ungelesene Thread-Nachrichten, Teilnahme-Status. Standardwerte setzt der Admin.
 - **Schnell abmelden:** Wischen nach links ergibt «Kann nicht». Bei inoffiziellen Terminen gibt es zusätzlich «Bin dabei».
