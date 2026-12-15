@@ -15,14 +15,15 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 async function main() {
   const config = loadConfig();
   const log = pino({ level: config.LOG_LEVEL });
-  log.info({ version: APP_VERSION, env: config.NODE_ENV }, 'FwZugsApp startet');
+  log.info({ version: APP_VERSION }, 'FwZugsApp startet');
 
   const { db, pool } = createDb(config.DATABASE_URL);
   await runMigrations(db, resolve(packageRoot, 'drizzle'), log);
 
   const admin = await ensureInitialAdmin(db, config.INITIAL_ADMIN_EMAIL);
   if (admin === 'created') {
-    log.info({ email: config.INITIAL_ADMIN_EMAIL }, 'Erst-Admin angelegt');
+    // No address in the log: personal data does not belong there
+    log.info('Erst-Admin aus INITIAL_ADMIN_EMAIL angelegt');
   } else if (admin === 'not-configured') {
     log.warn('INITIAL_ADMIN_EMAIL ist nicht gesetzt');
   }
