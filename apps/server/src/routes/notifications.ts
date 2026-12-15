@@ -55,7 +55,7 @@ export function registerNotificationRoutes(app: FastifyInstance, ctx: Ctx, notif
     const user = requireUser(req);
     const notify = parse(notifySchema, req.body);
     await saveSettings(user.id, { notify });
-    return notify;
+    return { ok: true };
   });
 
   app.get('/api/me/absences', async (req) => {
