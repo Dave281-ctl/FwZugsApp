@@ -338,9 +338,9 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 ### 8.2 Präsenzliste
 
 - Grosse Zeilen zum Abhaken.
-- Oben stehen Zähler: «Mannschaft 9/11 · Kader 4/5 · Besucher 2 · Total 15».
+- Oben stehen Zähler: «Mannschaft 9/11 · Kader 4/5 · Gäste 2 · Total 15».
 - Ein Umschalter wechselt zwischen **Start** und **Ende**. Jede Runde hat ihre eigenen Häkchen.
-- «＋ Besucher» fügt eine Zeile mit nur einem Namen hinzu.
+- «＋ Gast» fügt eine Zeile mit nur einem Namen hinzu.
 - Mehrere Kader können gleichzeitig abhaken. Die Liste aktualisiert sich live.
 - Die Liste gibt es nur bei Terminen mit Datum.
 - Abgemeldete stehen abgeschwächt auf der Liste und zählen nicht als erwartet. Kommen sie trotzdem, lassen sie sich abhaken und zählen mit.
@@ -437,6 +437,7 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 - **Standardeinstellungen für neue Benutzer**
 - **Kader-Bereich:** Kader-Dokument oder Planungsstatus; Liste der Planungsstatus
 - **Module ein/aus:** Chat, Dokumente in Terminen, Präsenzliste, ToDos. Ein deaktiviertes Modul verschwindet komplett aus der Oberfläche. Die Daten bleiben erhalten.
+- **Buttons bei den Kontaktinfos:** Anrufen, SMS, Direktnachricht, «Im Zug-Chat» (öffnet den Zug-Chat mit `@Name`); einzeln ein/aus, gilt für alle
 - **Branding:** App-Name, 2 Primärfarben, Logo. Daraus werden das App-Icon und das Manifest automatisch erzeugt.
 - **Einladungen:** wer einladen darf
 - **Geräte:** abmelden/löschen

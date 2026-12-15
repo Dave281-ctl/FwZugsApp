@@ -108,7 +108,7 @@ export function registerAttendanceRoutes(app: FastifyInstance, ctx: Ctx, live: L
       .select({ n: count() })
       .from(attendanceEntries)
       .where(and(eq(attendanceEntries.eventId, id), isNull(attendanceEntries.userId)));
-    if ((n?.n ?? 0) >= MAX_VISITORS) throw new HttpError(400, 'Das sind zu viele Besucher.');
+    if ((n?.n ?? 0) >= MAX_VISITORS) throw new HttpError(400, 'Das sind zu viele Gäste.');
     await db.insert(attendanceEntries).values({
       eventId: id,
       visitor: body.name,

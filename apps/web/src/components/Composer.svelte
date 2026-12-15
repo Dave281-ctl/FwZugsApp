@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, errorMessage } from '../lib/api';
-  import { describe, drafts } from '../lib/chats.svelte';
+  import { onMount } from 'svelte';
+  import { describe, drafts, takeFocus } from '../lib/chats.svelte';
   import { formatSize, upload } from '../lib/files';
   import { formatWhen, localToday } from '../lib/format';
   import { app, displayName } from '../lib/state.svelte';
@@ -46,6 +47,12 @@
   const uploading = $derived(files.some((f) => !f.done));
   const ready = $derived((text.trim() !== '' || files.length > 0) && !uploading && !sending);
 
+  onMount(() => {
+    if (!takeFocus(chat.id)) return;
+    caret = text.length;
+    input?.focus();
+    input?.setSelectionRange(caret, caret);
+  });
   $effect(() => {
     if (!editing) return;
     text = editing.text;

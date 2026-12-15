@@ -25,7 +25,7 @@ import {
   removeDocuments,
   teamPdfOf,
 } from '../lib/documents.js';
-import { hasAttendance } from '../lib/attendance.js';
+import { countVisitors, hasAttendance } from '../lib/attendance.js';
 import { openTodosOf, todosOfEvent } from '../lib/todos.js';
 import { filesOfEvent, removeFiles } from '../lib/files.js';
 import type { Notifier } from '../lib/notifier.js';
@@ -152,6 +152,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
       canEditTeamPdf: canEdit || manages,
       todos: await todosOfEvent(ctx, viewer, e),
       attendance: await hasAttendance(ctx, viewer, e),
+      visitors: await countVisitors(ctx, id),
       participants: e.participants.map((p) => ({
         ...personRef(p),
         group: p.user.group,
