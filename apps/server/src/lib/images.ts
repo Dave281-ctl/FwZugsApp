@@ -74,9 +74,9 @@ export async function renderIcon(name: IconName, logoPng: Buffer, background: st
  * foreign SVG code (scripts, external links) ever reaches a browser.
  */
 export async function processCategoryIcon(input: Buffer): Promise<Buffer> {
-  const isSvg = /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(
-    input.subarray(0, 2000).toString('utf8'),
-  );
+  // Bitmap formats never start with «<»; sharp rejects everything that is not a real SVG
+  const start = input.subarray(0, 2000).toString('utf8').trimStart();
+  const isSvg = start.startsWith('<') && start.includes('<svg');
   try {
     const image = isSvg
       ? sharp(input, { density: 300, limitInputPixels: 60_000_000 })
