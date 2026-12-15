@@ -84,6 +84,7 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 | Kader-Chat | – | ✔ | ✔ |
 | Eigene Gruppenchats erstellen | ✔ | ✔ | ✔ |
 | Benutzer einladen | konfigurierbar: «nur Kader» oder «nur Admin» | ✔ / – | ✔ |
+| Personendaten der Mannschaft bearbeiten (siehe 10.1) | – (nur eigene) | ✔ | ✔ |
 | Kader-Bemerkungen zu Personen | – (unsichtbar) | ✔ | ✔ |
 | Benutzer, Rollen, Geräte, Module, Branding verwalten | – | – | ✔ |
 
@@ -140,7 +141,7 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 | **Termine** | Persönliche Liste, Startansicht |
 | **Kalender** | Alle sichtbaren Termine, neuen Termin erstellen |
 | **Chats** | Zug-Chat, Kader-Chat, Gruppen- und Einzelchats |
-| **Personen** | Verzeichnis mit 📞-Knopf (Anruf mit einem Tipp), Dienstgrad, Fahrberechtigung |
+| **Personen** | Verzeichnis mit 📞-Knopf (Anruf mit einem Tipp), Dienstgrad, Fahrberechtigung, Spezialisierung |
 | **Ich** | Profil, Einstellungen, Geräte und, nur für Admins, der Admin-Bereich |
 
 Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar und durchsucht alles, was die Person sehen darf.
@@ -157,8 +158,9 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   - **Zeile 3:** Untertitel (optional).
 - **Reihenfolge oben in der Liste:**
   1. **Termine von heute** stehen immer zuoberst. So sieht man am Durchführungstag die aktuelle Übung als Erstes.
-  2. **Termine ohne Datum**, deren «relevant ab» erreicht ist, folgen direkt darunter. Sie sind eine Erinnerung ans Kader, dass diese Termine noch geplant werden müssen. Wer am nächsten am «relevant bis» ist, steht zuerst.
-  3. Danach folgen die kommenden Termine mit Datum, chronologisch.
+  2. **Heute fällige ToDos** folgen direkt unter den Terminen von heute.
+  3. **Termine ohne Datum**, deren «relevant ab» erreicht ist, folgen direkt darunter. Sie sind eine Erinnerung ans Kader, dass diese Termine noch geplant werden müssen. Wer am nächsten am «relevant bis» ist, steht zuerst.
+  4. Danach folgen die kommenden Termine und ToDos mit Datum, chronologisch.
 - **Termine ohne Datum** erscheinen ab ihrem «relevant ab» und bis zu ihrem «relevant bis». Je näher das «relevant bis» rückt, desto auffälliger werden sie (Farben siehe Kapitel 11):
   - ab 7 Tage vorher: **Wichtig** (❗ Orange);
   - ab 3 Tage vorher: **Dringend** (⚠ Rot).
@@ -189,6 +191,12 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   4. Teilnehmende: «Ganzes Kader» / «Ganze Mannschaft» als Gruppe, einzelne Personen dazu oder weg, Termin-Kader markieren
   5. optional Ort
 - **Kalender-Abo (iCal):** Jede Person kann unter Einstellungen einen persönlichen, geheimen Abo-Link erzeugen und jederzeit neu erzeugen, um den alten ungültig zu machen.
+  - **Was synchronisiert wird,** wählt jede Person selbst:
+    - Termine: keine / nur inoffizielle / alle;
+    - eigene ToDos mit Fälligkeitsdatum: ja/nein.
+  - **Standard:** nur inoffizielle Termine und die ToDos.
+  - Im Abo erscheinen nur Termine, zu denen die Person eingeladen oder eingeplant ist. Termine ohne Datum erscheinen nicht.
+  - ToDos werden als ganztägige Einträge am Fälligkeitstag geliefert. Aufgaben im iCal-Format (VTODO) werden von vielen Kalender-Apps, z.B. Google Kalender, nicht angezeigt.
 
 ## 6. Chat
 
@@ -327,7 +335,15 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 ### 10.1 Personenfelder
 
 - **Pflicht:** Dienstgrad, Vorname, Nachname, E-Mail.
-- **Optional:** Natelnummer, Fahrberechtigung (Freitext), Profilbild. Ohne Bild werden die Initialen angezeigt.
+- **Optional:** Natelnummer, Fahrberechtigung (Freitext), Spezialisierung (Freitext, z.B. «Atemschutz, Maschinist»), Profilbild. Ohne Bild werden die Initialen angezeigt.
+- **Wer bearbeiten darf:**
+  - Jede Person bearbeitet ihre eigenen Daten.
+  - Das Kader darf die Personendaten der Mannschaft bearbeiten, inkl. Dienstgrad und Zusatzfeldern, deren Sichtbarkeit «alle» oder «Kader» ist.
+  - Folgendes bleibt dem Admin vorbehalten:
+    - die E-Mail-Adresse anderer Personen, weil sie zugleich der Login ist. Sonst könnte jemand den Login auf die eigene Adresse umleiten.
+    - die Gruppe, das Admin-Recht und das Deaktivieren.
+  - Ändert das Kader den Dienstgrad, setzt die App automatisch die Standard-Gruppe des neuen Dienstgrads (siehe 3.1).
+  - Änderungen durch andere werden im `audit_log` protokolliert (wer, wann, alter und neuer Wert).
 - **Zusatzfelder:** Der Admin kann eigene Felder definieren (Text, Zahl, Datum, Ja/Nein, Auswahl). Für jedes Feld legt er fest, wer es sieht: alle, Kader oder Admin.
 
 ### 10.2 Benutzer-Einstellungen
