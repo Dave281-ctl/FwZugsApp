@@ -18,7 +18,9 @@ export async function ensureInitialAdmin(
     await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_KEY})`);
     const [row] = await tx.select({ count: sql<number>`count(*)::int` }).from(users);
     if ((row?.count ?? 0) > 0) return 'exists';
-    await tx.insert(users).values({ email: email.trim().toLowerCase(), isAdmin: true });
+    await tx
+      .insert(users)
+      .values({ email: email.trim().toLowerCase(), isAdmin: true, group: 'kader' });
     return 'created';
   });
 }

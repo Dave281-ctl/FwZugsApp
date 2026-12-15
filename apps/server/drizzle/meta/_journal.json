@@ -8,6 +8,20 @@
       "when": 1797319607079,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797327564146,
+      "tag": "0001_m1_benutzer",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797327564987,
+      "tag": "0002_m1_vorbelegung",
+      "breakpoints": true
     }
   ]
 }

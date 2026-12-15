@@ -1,0 +1,255 @@
+import sharp from 'sharp';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cookieOf, createTestContext, TEST_DB_URL, type TestContext } from './helpers.js';
+
+describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
+  let t: TestContext;
+  beforeAll(async () => {
+    t = await createTestContext();
+  });
+  beforeEach(async () => {
+    await t.reset();
+  });
+  afterAll(async () => {
+    await t.app.close();
+    await t.pool.end();
+  });
+
+  async function setup() {
+    const admin = await t.createUser('chef@example.ch', { isAdmin: true, rank: 'Oblt' });
+    const kader = await t.createUser('kpl@example.ch', { rank: 'Kpl' });
+    const sdt = await t.createUser('sdt@example.ch', { rank: 'Sdt' });
+    return {
+      admin,
+      kader,
+      sdt,
+      adminCookie: await t.login(admin.email),
+      kaderCookie: await t.login(kader.email),
+      sdtCookie: await t.login(sdt.email),
+    };
+  }
+
+  it('Einladung: Kader lädt ein, die Person nimmt an und ist sofort angemeldet', async () => {
+    const { kaderCookie } = await setup();
+    const gfr = await t.rank('Gfr');
+    const res = await t.post(
+      '/api/invitations',
+      { email: 'Neu@Example.ch', firstName: 'Nina', rankId: gfr.id },
+      kaderCookie,
+    );
+    expect(res.statusCode).toBe(200);
+    const { link, mailSent } = res.json() as { link: string; mailSent: boolean };
+    expect(mailSent).toBe(true);
+    expect(t.mails.at(-1)?.text).toContain(link);
+    const token = link.split('/einladung/')[1] ?? '';
+
+    const info = await t.get(`/api/invite/${token}`);
+    expect(info.json()).toMatchObject({ email: 'neu@example.ch', firstName: 'Nina' });
+
+    const accept = await t.post(`/api/invite/${token}/accept`, {
+      firstName: 'Nina',
+      lastName: 'Neu',
+    });
+    expect(accept.statusCode).toBe(200);
+    const me = (await t.get('/api/me', cookieOf(accept))).json();
+    expect(me).toMatchObject({
+      email: 'neu@example.ch',
+      group: 'mannschaft',
+      profileComplete: true,
+    });
+
+    // Single use
+    const again = await t.post(`/api/invite/${token}/accept`, { firstName: 'X', lastName: 'Y' });
+    expect(again.statusCode).toBe(404);
+  });
+
+  it('Einladung: Mannschaft darf standardmässig nicht einladen', async () => {
+    const { sdtCookie } = await setup();
+    const res = await t.post(
+      '/api/invitations',
+      { email: 'neu@example.ch', rankId: (await t.rank('Sdt')).id },
+      sdtCookie,
+    );
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('Eigene Daten: ändern ja, eigener Dienstgrad nein', async () => {
+    const { sdt, sdtCookie } = await setup();
+    const ok = await t.send(
+      'PATCH',
+      `/api/people/${sdt.id}`,
+      { specialization: 'Atemschutz' },
+      sdtCookie,
+    );
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ specialization: 'Atemschutz' });
+    const rank = await t.send(
+      'PATCH',
+      `/api/people/${sdt.id}`,
+      { rankId: (await t.rank('Hptm')).id },
+      sdtCookie,
+    );
+    expect(rank.statusCode).toBe(403);
+  });
+
+  it('Kader ändert den Dienstgrad der Mannschaft, die Gruppe folgt automatisch', async () => {
+    const { sdt, kaderCookie } = await setup();
+    const res = await t.send(
+      'PATCH',
+      `/api/people/${sdt.id}`,
+      { rankId: (await t.rank('Kpl')).id },
+      kaderCookie,
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ group: 'kader', rank: { short: 'Kpl' } });
+  });
+
+  it('Kader darf weder Kader-Personen noch E-Mail oder Gruppe ändern', async () => {
+    const { admin, sdt, kaderCookie } = await setup();
+    const other = await t.createUser('wm@example.ch', { rank: 'Wm' });
+    expect(
+      (await t.send('PATCH', `/api/people/${other.id}`, { phone: '079' }, kaderCookie)).statusCode,
+    ).toBe(403);
+    expect(
+      (await t.send('PATCH', `/api/people/${admin.id}`, { phone: '079' }, kaderCookie)).statusCode,
+    ).toBe(403);
+    expect(
+      (await t.send('PATCH', `/api/people/${sdt.id}`, { email: 'x@example.ch' }, kaderCookie))
+        .statusCode,
+    ).toBe(403);
+    expect(
+      (await t.send('PATCH', `/api/people/${sdt.id}`, { group: 'kader' }, kaderCookie)).statusCode,
+    ).toBe(403);
+  });
+
+  it('Admin: Gruppe übersteuern, letzter Admin bleibt geschützt', async () => {
+    const { admin, sdt, adminCookie } = await setup();
+    const res = await t.send('PATCH', `/api/people/${sdt.id}`, { group: 'kader' }, adminCookie);
+    expect(res.json()).toMatchObject({ group: 'kader', rank: { short: 'Sdt' } });
+    const self = await t.send('PATCH', `/api/people/${admin.id}`, { isAdmin: false }, adminCookie);
+    expect(self.statusCode).toBe(400);
+  });
+
+  it('Admin gibt einer einzelnen Person das Recht «Termine erstellen»', async () => {
+    const { sdt, sdtCookie, adminCookie } = await setup();
+    const before = (await t.get('/api/me', sdtCookie)).json() as { permissions: string[] };
+    expect(before.permissions).not.toContain('events.create');
+    await t.send(
+      'PUT',
+      `/api/admin/users/${sdt.id}/permissions`,
+      { permissions: ['events.create', 'gibt.es.nicht'] },
+      adminCookie,
+    );
+    const after = (await t.get('/api/me', sdtCookie)).json() as { permissions: string[] };
+    expect(after.permissions).toContain('events.create');
+    expect(after.permissions).not.toContain('gibt.es.nicht');
+  });
+
+  it('Admin-Bereich ist für Kader gesperrt', async () => {
+    const { kaderCookie } = await setup();
+    expect((await t.get('/api/admin/settings', kaderCookie)).statusCode).toBe(403);
+    expect((await t.get('/api/admin/devices', kaderCookie)).statusCode).toBe(403);
+  });
+
+  it('Dienstgrad in Gebrauch lässt sich nicht löschen', async () => {
+    const { adminCookie } = await setup();
+    const sdt = await t.rank('Sdt');
+    const res = await t.send('DELETE', `/api/admin/ranks/${sdt.id}`, {}, adminCookie);
+    expect(res.statusCode).toBe(409);
+  });
+
+  it('Branding: Name und Farben sind öffentlich, Icons werden erzeugt', async () => {
+    const { adminCookie } = await setup();
+    await t.send(
+      'PUT',
+      '/api/admin/branding',
+      { appName: 'Zug 3', primaryColor: '#1E5BB3', secondaryColor: '#202020' },
+      adminCookie,
+    );
+    const config = (await t.get('/api/config')).json();
+    expect(config).toMatchObject({ branding: { appName: 'Zug 3', primaryColor: '#1E5BB3' } });
+    const manifest = (await t.get('/manifest.webmanifest')).json();
+    expect(manifest).toMatchObject({ name: 'Zug 3', display: 'standalone' });
+    const icon = await t.get('/icons/apple-touch-icon.png');
+    expect(icon.statusCode).toBe(200);
+    expect(icon.headers['content-type']).toBe('image/png');
+  });
+
+  it('Personenliste: nur Angemeldete, in Admin-Reihenfolge', async () => {
+    const { admin, kader, sdt, sdtCookie, adminCookie } = await setup();
+    expect((await t.get('/api/people')).statusCode).toBe(401);
+    await t.send(
+      'PUT',
+      '/api/admin/people/order',
+      { ids: [sdt.id, admin.id, kader.id] },
+      adminCookie,
+    );
+    const list = (await t.get('/api/people', sdtCookie)).json() as { id: string }[];
+    expect(list.map((p) => p.id)).toEqual([sdt.id, admin.id, kader.id]);
+  });
+
+  it('Wer aus der Mannschaft einladen darf, kann trotzdem kein Kader einladen', async () => {
+    const { sdt, sdtCookie, adminCookie } = await setup();
+    await t.send(
+      'PUT',
+      `/api/admin/users/${sdt.id}/permissions`,
+      { permissions: ['users.invite', 'people.editMannschaft'] },
+      adminCookie,
+    );
+    const invite = async (short: string) =>
+      (
+        await t.post(
+          '/api/invitations',
+          { email: 'neu@example.ch', rankId: (await t.rank(short)).id },
+          sdtCookie,
+        )
+      ).statusCode;
+    expect(await invite('Lt')).toBe(403);
+    expect(await invite('Gfr')).toBe(200);
+    const other = await t.createUser('gfr@example.ch', { rank: 'Gfr' });
+    const promote = await t.send(
+      'PATCH',
+      `/api/people/${other.id}`,
+      { rankId: (await t.rank('Lt')).id },
+      sdtCookie,
+    );
+    expect(promote.statusCode).toBe(403);
+  });
+
+  it('Profilbild: wird als WebP ohne Metadaten gespeichert, andere Dateien werden abgelehnt', async () => {
+    const { sdt, sdtCookie } = await setup();
+    const upload = (content: Buffer) =>
+      t.app.inject({
+        method: 'PUT',
+        url: `/api/people/${sdt.id}/avatar`,
+        headers: {
+          'x-fwzug': '1',
+          cookie: sdtCookie,
+          'content-type': 'multipart/form-data; boundary=grenze',
+        },
+        payload: Buffer.concat([
+          Buffer.from(
+            '--grenze\r\nContent-Disposition: form-data; name="file"; filename="bild.jpg"\r\nContent-Type: image/jpeg\r\n\r\n',
+          ),
+          content,
+          Buffer.from('\r\n--grenze--\r\n'),
+        ]),
+      });
+    const jpeg = await sharp({
+      create: { width: 600, height: 400, channels: 3, background: '#f00' },
+    })
+      .withExif({ IFD0: { Copyright: 'geheim' } })
+      .jpeg()
+      .toBuffer();
+    const ok = await upload(jpeg);
+    expect(ok.statusCode).toBe(200);
+    const { avatarUrl } = ok.json() as { avatarUrl: string };
+    expect((await t.get(avatarUrl)).statusCode).toBe(401);
+    const image = await t.get(avatarUrl, sdtCookie);
+    const meta = await sharp(image.rawPayload).metadata();
+    expect(meta).toMatchObject({ format: 'webp', width: 256, height: 256 });
+    expect(meta.exif).toBeUndefined();
+
+    expect((await upload(Buffer.from('<script>kein Bild</script>'))).statusCode).toBe(415);
+  });
+});
