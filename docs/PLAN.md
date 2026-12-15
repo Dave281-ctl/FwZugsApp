@@ -1,6 +1,6 @@
 # FwZugsApp – Projektplan
 
-Stand: 14.12.2026 · Status: Entwurf zur Freigabe
+Stand: 15.12.2026 · Status: Entwurf zur Freigabe
 
 Eine installierbare WebApp (PWA) für einen einzelnen Feuerwehrzug: Termine, Chat, Dokumente und Präsenz an einem Ort. Ziel ist, den WhatsApp-Zugschat und -Kaderchat abzulösen und den Feuerwehrleuten einen echten Mehrwert gegenüber «noch einer App» zu bieten.
 
@@ -44,14 +44,28 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 
 ### 3.1 Begriffe
 
-- **Dienstgrade** werden vom Admin definiert (Name, Kürzel, Reihenfolge, Gruppe). Vorbelegung:
-  - Zugführer (Kader)
-  - Zugführer Stv (Kader)
-  - Unteroffiziere (Kader)
-  - Gefreite (Mannschaft)
-  - Soldaten (Mannschaft)
-- **Gruppe** ist entweder *Kader* oder *Mannschaft* und ergibt sich aus dem Dienstgrad.
-- **Gruppen-Übersteuerung pro Person:** Mit «gilt als Kader» sieht eine Person aus der Mannschaft alles wie das Kader, inkl. Kader-Chat. Das ist für angehende Kader gedacht.
+- **Dienstgrade** werden vom Admin definiert (Name, Kürzel, Reihenfolge, Standard-Gruppe). Vorbelegt sind die gängigen Dienstgrade der Schweizer Feuerwehr:
+
+  | Dienstgrad | Kürzel | Standard-Gruppe |
+  |---|---|---|
+  | Rekrut | Rekr | Mannschaft |
+  | Soldat | Sdt | Mannschaft |
+  | Gefreiter | Gfr | Mannschaft |
+  | Korporal | Kpl | Kader |
+  | Wachtmeister | Wm | Kader |
+  | Fourier | Four | Kader |
+  | Feldweibel | Fw | Kader |
+  | Adjutant Unteroffizier | Adj Uof | Kader |
+  | Leutnant | Lt | Kader |
+  | Oberleutnant | Oblt | Kader |
+  | Hauptmann | Hptm | Kader |
+  | Major | Maj | Kader |
+  | Oberstleutnant | Oberstlt | Kader |
+
+  Funktionen wie Zugführer, Zugführer Stv oder Gruppenführer sind kein Dienstgrad. Sie lassen sich bei Bedarf als Zusatzfeld «Funktion» erfassen (siehe 10.1).
+- **Gruppe** ist entweder *Kader* oder *Mannschaft* und wird **pro Person** gespeichert. Sie bestimmt, was die Person sieht, inkl. Kader-Chat.
+  - Beim Erfassen einer Person und bei jedem Wechsel des Dienstgrads wird automatisch die Standard-Gruppe des Dienstgrads gesetzt.
+  - Der Admin kann die Gruppe danach pro Person frei ändern, z.B. einen Gefreiten als angehendes Kader ins Kader nehmen.
 - **Termin-Kader:** Eine Person aus der Mannschaft gilt nur für **einen Termin** als Kader. Sie sieht dort die Kader-Bereiche und den Kader-Thread, aber nicht den Kader-Chat.
 - **Admin** ist ein zusätzliches Recht, das an beliebige Personen vergeben werden kann (mehrere Admins sind möglich). Nur Admins verwalten Rechte, Rollen, Dienstgrade, Kategorien, Module und Branding.
 - **Reihenfolge der Personen:** Der Admin legt eine feste Reihenfolge fest. Sie gilt überall, z.B. bei den Avataren in der Terminliste.
@@ -62,7 +76,7 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 |---|:-:|:-:|:-:|
 | Eigene Termine sehen, sich an- und abmelden | ✔ | ✔ | ✔ |
 | Kalender mit allen sichtbaren Terminen | ✔ | ✔ | ✔ |
-| Termine erstellen/bearbeiten | – | ✔ | ✔ |
+| Termine erstellen/bearbeiten | – (Admin kann freigeben, siehe unten) | ✔ | ✔ |
 | Kader-Bereiche in Terminen sehen | – (ausser Termin-Kader) | ✔ | ✔ |
 | ToDos erstellen/zuweisen | – | ✔ | ✔ |
 | Eigene zugewiesene ToDos sehen/abhaken | ✔ | ✔ | ✔ |
@@ -72,6 +86,8 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 | Benutzer einladen | konfigurierbar: «nur Kader» oder «nur Admin» | ✔ / – | ✔ |
 | Kader-Bemerkungen zu Personen | – (unsichtbar) | ✔ | ✔ |
 | Benutzer, Rollen, Geräte, Module, Branding verwalten | – | – | ✔ |
+
+**Termine erstellen:** Standard ist «nur Kader». Der Admin kann das Recht zusätzlich der ganzen Mannschaft oder einzelnen Personen geben, z.B. jemandem, der den Zugsabend organisiert.
 
 ### 3.3 Kader-Bemerkungen (Datenschutz)
 
@@ -139,7 +155,9 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
     - abgemeldet: stark abgeschwächt;
     - nicht eingeplant: erscheint nicht.
   - **Zeile 3:** Untertitel (optional).
-- **Termine ohne Datum** werden nach ihrem «relevant ab»-Datum einsortiert und bis zum «relevant bis»-Datum angezeigt.
+- **Termine ohne Datum** werden nach ihrem «relevant ab»-Datum einsortiert und bis zum «relevant bis»-Datum angezeigt. Je näher das «relevant bis» rückt, desto auffälliger werden sie (Farben siehe Kapitel 11):
+  - ab 7 Tage vorher: **Wichtig** (❗ Orange);
+  - ab 3 Tage vorher: **Dringend** (⚠ Rot).
 - **Kategorien** unterscheiden sich nur dezent: Piktogramm und eine schmale farbige Kante links. Offizielle Termine haben eine geschlossene Kante, inoffizielle eine gestrichelte.
 - **Selbst wählbar** unter «Ich → Darstellung Terminliste»: Avatare, Untertitel, Ort, meine ToDos, ungelesene Thread-Nachrichten, Teilnahme-Status. Standardwerte setzt der Admin.
 - **Schnell abmelden:** Wischen nach links ergibt «Kann nicht». Bei inoffiziellen Terminen gibt es zusätzlich «Bin dabei».
@@ -174,7 +192,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 | Chat | Sichtbar für | Hinweis |
 |---|---|---|
 | Zug-Chat | alle | fest, nicht löschbar |
-| Kader-Chat | Kader (inkl. «gilt als Kader») | fest; für die Mannschaft unsichtbar |
+| Kader-Chat | Kader | fest; für die Mannschaft unsichtbar |
 | Gruppen | Mitglieder | von allen erstellbar |
 | Einzelchats | 2 Personen | privat |
 | Threads | Kader-Thread: wie der Kader-Chat; Zug-Thread: wie der Zug-Chat | pro Termin, erst wenn eröffnet |
@@ -193,6 +211,12 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 ### 6.3 Funktionen (MVP)
 
 - Text, Fotos, Dateien, Emoji-Reaktionen, Antworten/Zitieren, Bearbeiten, Löschen («Nachricht gelöscht»), «Gelesen von», @Erwähnungen, Umfragen, Terminlinks
+- **Emoji-Reaktionen wie bei WhatsApp:**
+  - Unter der Nachricht steht eine kleine Leiste mit den vergebenen Emojis und der Gesamtzahl, z.B. «👍❤️😂 5».
+  - Ein Tipp auf die Leiste öffnet von unten ein Fenster. Oben stehen «Alle 5 · 👍 3 · ❤️ 1 · 😂 1»; darunter die Liste, wer welches Emoji gegeben hat.
+  - Ein Tipp auf ein Emoji in diesem Fenster setzt es als eigene Reaktion. Die eigene Reaktion ist markiert und lässt sich dort mit einem Tipp wieder entfernen.
+  - Wie bei WhatsApp hat jede Person pro Nachricht eine Reaktion. Eine neue ersetzt die alte.
+  - Neue Reaktionen setzt man wie gewohnt durch langes Drücken auf die Nachricht.
 - Mediengalerie pro Chat und pro Termin; bei Fotos mit GPS mit Karte
 - Später vielleicht: Sprachnachrichten, Videos
 
@@ -203,7 +227,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 - **«In Fotos sichern»** öffnet das Teilen-Menü (iOS) bzw. lädt das Foto herunter (Android). Automatisches Speichern in die Galerie erlauben die Betriebssysteme bei WebApps **nicht**.
 - Auf iOS muss beim Hochladen in der Fotoauswahl unter «Optionen → Standort» der Standort aktiviert sein, sonst entfernt iOS die GPS-Daten. Die App zeigt dazu beim ersten Foto-Upload einen kurzen Hinweis. Das Verhalten wird in Meilenstein 3 getestet.
 - Das Upload-Limit ist hoch angesetzt, standardmässig 200 MB pro Datei; der Admin kann es ändern.
-- **Automatische Löschung nach 2 Jahren:** Chat-Fotos und -Dateien werden 2 Jahre nach dem Hochladen gelöscht. Die Nachricht bleibt mit dem Vermerk «Datei abgelaufen» stehen. Der Hinweis steht im Kleingedruckten unter Einstellungen.
+- Fotos und Dateien werden wie alle Inhalte nach 2 Jahren gelöscht (siehe 7.1).
 
 ### 6.5 Privatsphäre
 
@@ -218,6 +242,20 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   - Die Suche toleriert Umlaute und Tippfehler, z.B. findet «uebung» auch «Übung».
   - Ergebnisse werden nach Bereichen gruppiert.
   - Es erscheint **nur, was die Person sehen darf.** Das wird serverseitig geprüft.
+
+### 7.1 Automatische Löschung nach 2 Jahren
+
+Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleiben.
+
+| Inhalt | Gelöscht 2 Jahre nach … |
+|---|---|
+| Chatnachrichten inkl. Fotos, Dateien, Reaktionen und Umfragen | dem Senden |
+| Termine inkl. Kader-Dokument (alle Versionen), Mannschafts-PDF, ToDos, Kader-Notizen und Threads | dem Termindatum, bei Terminen ohne Datum dem «relevant bis» |
+| Benachrichtigungen und Push-Protokoll | dem Versand |
+
+- **Bleibt erhalten:** Personen mit Profil, Zusatzfeldern und Kader-Bemerkungen (inkl. Protokoll), dazu Einstellungen, Kategorien, Dienstgrade und die festen Chats (Zug-Chat, Kader-Chat) als leere Hülle. Gruppen- und Einzelchats bleiben ebenfalls bestehen, auch wenn alle Nachrichten gelöscht sind.
+- Der Aufräumjob läuft jede Nacht. Aus den DB-Backups verschwinden die gelöschten Inhalte nach Ablauf der Backup-Aufbewahrung (Standard 30 Tage).
+- Der Hinweis auf die 2-Jahres-Löschung steht im Kleingedruckten unter Einstellungen.
 
 ## 8. ToDos und Präsenzliste
 
@@ -300,9 +338,9 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 
 ### 10.3 Admin-Bereich
 
-- **Benutzer:** Gruppen-Übersteuerung, Admin-Recht, deaktivieren
+- **Benutzer:** Gruppe (Kader/Mannschaft), Admin-Recht, einzelne Rechte wie «Termine erstellen», deaktivieren
 - **Personen-Reihenfolge**
-- **Dienstgrade und Gruppen**
+- **Dienstgrade** mit Standard-Gruppe
 - **Rollen und Rechte**
 - **Termin-Kategorien:** Name, offiziell ja/nein, Farbe, Piktogramm. Piktogramme stammen aus einer eingebauten Symbol-Bibliothek oder sind eigene SVG/PNG-Dateien.
 - **Zusatzfelder**
@@ -437,7 +475,7 @@ Weil die installierte Version immer sichtbar in `.env` steht, ist auch ein manue
 
 | Bereich | Tabellen |
 |---|---|
-| Benutzer | `users`, `ranks`, `groups`, `roles`, `role_permissions`, `user_custom_fields`, `custom_field_values`, `kader_notes`, `kader_notes_log` |
+| Benutzer | `users` (inkl. Gruppe), `ranks` (inkl. Standard-Gruppe), `roles`, `role_permissions`, `user_permissions` (Rechte für einzelne Personen), `user_custom_fields`, `custom_field_values`, `kader_notes`, `kader_notes_log` |
 | Zugang | `sessions` (Geräte), `login_codes`, `invitations`, `push_subscriptions` |
 | Einstellungen | `settings` (global, Branding, Module, Standards), `user_settings`, `absences` |
 | Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `event_documents`, `document_versions` (inkl. extrahiertem Text), `team_pdfs`, `todos`, `attendance_lists`, `attendance_entries` |
@@ -479,8 +517,8 @@ FwZugsApp/
 - **Rechte-Matrix im Admin-Bereich:** Sie ist auf dem Handy schwer bedienbar. Sie wird dort als Liste pro Rolle dargestellt; komfortabler geht es am Desktop.
 - **Threads:** Sie sind für WhatsApp-Gewohnte neu. Die Thread-Karte im Chat muss sich selbst erklären. Das wird mit 2–3 Personen getestet.
 
-## 19. Offene Punkte
+## 19. Entscheide
 
-1. **Termine erstellen:** Dürfen nur Kader Termine erstellen, oder darf die Mannschaft auch inoffizielle Termine (z.B. Zugsabend) anlegen? Vorschlag: nur Kader, vom Admin umstellbar.
-2. **2-Jahres-Löschung:** Betrifft sie nur Fotos und Dateien (Vorschlag) oder auch den Nachrichtentext?
-3. **Lizenz:** MIT (Vorschlag)?
+1. **Termine erstellen:** Standard ist nur Kader. Der Admin kann das Recht der ganzen Mannschaft oder einzelnen Personen geben (siehe 3.2).
+2. **2-Jahres-Löschung:** Sie betrifft alle Inhalte (Nachrichten, Fotos, Dateien, Termine), nur die Personen bleiben (siehe 7.1).
+3. **Lizenz:** MIT.
