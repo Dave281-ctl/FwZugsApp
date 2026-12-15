@@ -543,3 +543,4 @@ FwZugsApp/
 1. **Termine erstellen:** Standard ist nur Kader. Der Admin kann das Recht der ganzen Mannschaft oder einzelnen Personen geben (siehe 3.2).
 2. **2-Jahres-Löschung:** Sie betrifft alle Inhalte (Nachrichten, Fotos, Dateien, Termine), nur die Personen bleiben (siehe 7.1).
 3. **Lizenz:** MIT.
+4. **Dienstgrad durch Kader:** Das Kader darf den Dienstgrad von Personen der Mannschaft ändern. Die Gruppe folgt automatisch dem neuen Dienstgrad, eine Beförderung zum Kader ist so bewusst möglich (siehe 10.1).
