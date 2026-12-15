@@ -15,7 +15,7 @@ import {
 import { getSetting } from '../lib/settings.js';
 
 /** Public: the login page needs name, colours and logo before anyone is logged in. */
-export function registerBrandingRoutes(app: FastifyInstance, ctx: Ctx) {
+export function registerBrandingRoutes(app: FastifyInstance, ctx: Ctx, version: string) {
   const { db, config } = ctx;
   const brandingDir = join(config.UPLOAD_DIR, 'branding');
 
@@ -26,6 +26,7 @@ export function registerBrandingRoutes(app: FastifyInstance, ctx: Ctx) {
     ]);
     reply.header('Cache-Control', 'no-cache');
     return {
+      version,
       branding: {
         appName: branding.appName,
         primaryColor: branding.primaryColor,

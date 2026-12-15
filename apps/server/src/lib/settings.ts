@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { settings } from '../db/schema.js';
+import { updateRule } from './updates.js';
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Farbe im Format #RRGGBB');
 
@@ -43,11 +44,20 @@ export const userDefaultsSchema = z.object({
   list: listSettingsSchema.prefault({}),
 });
 
+/** null = BACKUP_RETENTION_DAYS from .env (plan 14.4). */
+export const backupSchema = z.object({
+  keepDays: z.number().int().min(1).max(3650).nullable().default(null),
+});
+
+export const updatesSchema = z.object({ rule: updateRule.default('patch') });
+
 const SCHEMAS = {
   branding: brandingSchema,
   modules: modulesSchema,
   planning: planningSchema,
   userDefaults: userDefaultsSchema,
+  backup: backupSchema,
+  updates: updatesSchema,
 } as const;
 
 type Schemas = typeof SCHEMAS;
