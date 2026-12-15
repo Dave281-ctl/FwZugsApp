@@ -1,8 +1,12 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
   import CategoryIcon from '../components/CategoryIcon.svelte';
+  import DocumentRow from '../components/DocumentRow.svelte';
   import Icon from '../components/Icon.svelte';
+  import KaderDocument from '../components/KaderDocument.svelte';
+  import PlanningStatus from '../components/PlanningStatus.svelte';
   import TopBar from '../components/TopBar.svelte';
+  import UploadButton from '../components/UploadButton.svelte';
   import { api, errorMessage } from '../lib/api';
   import { formatDay, formatWhen, localToday } from '../lib/format';
   import { onLive } from '../lib/live';
@@ -112,6 +116,16 @@
     }
   }
 
+  async function removePdf() {
+    if (!confirm('PDF entfernen?')) return;
+    try {
+      await api.del(`/api/events/${id}/team-pdf`);
+      await load();
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
+  }
+
   async function remove() {
     if (!event || !confirm(`Termin «${event.title}» für alle löschen?`)) return;
     try {
@@ -209,6 +223,29 @@
       </div>
     {/if}
 
+    {#if app.config?.modules.documents && (event.teamPdf || event.canEditTeamPdf)}
+      <h2 class="section-title">{event.category.official ? 'Übungsablauf' : 'Programm'}</h2>
+      {#if event.teamPdf}
+        <div class="card">
+          <DocumentRow doc={event.teamPdf} href="/api/events/{id}/team-pdf" />
+        </div>
+      {/if}
+      {#if event.canEditTeamPdf}
+        <div class="button-row pdf-actions">
+          <UploadButton
+            label={event.teamPdf ? 'PDF ersetzen' : 'PDF für alle hochladen'}
+            method="PUT"
+            url="/api/events/{id}/team-pdf"
+            kinds={['pdf']}
+            ondone={load}
+          />
+          {#if event.teamPdf}
+            <button class="btn btn-text" onclick={removePdf}>Entfernen</button>
+          {/if}
+        </div>
+      {/if}
+    {/if}
+
     {#if threads.length > 0}
       <h2 class="section-title">Diskussion</h2>
       <div class="card">
@@ -269,11 +306,31 @@
     {#if event.kaderArea}
       <section class="kader-area">
         <h2><Icon name="lock" size={18} /> Nur Kader sichtbar</h2>
+        {#if event.kaderArea.documents}
+          <KaderDocument
+            eventId={id}
+            documents={event.kaderArea.documents}
+            canEdit={event.kaderArea.canEdit}
+            onchange={load}
+          />
+        {:else if event.kaderArea.planning}
+          <PlanningStatus
+            eventId={id}
+            planning={event.kaderArea.planning}
+            canEdit={event.kaderArea.canEdit}
+            onchange={load}
+          />
+        {/if}
+        <h3>Notizen</h3>
         {#if editingNotes}
           <form onsubmit={saveNotes}>
             <label class="field">
-              <span>Notizen</span>
-              <textarea class="input" rows="6" maxlength="10000" bind:value={notes}></textarea>
+              <textarea
+                class="input"
+                aria-label="Notizen"
+                rows="6"
+                maxlength="10000"
+                bind:value={notes}></textarea>
             </label>
             <button class="btn btn-primary">Speichern</button>
             <button type="button" class="btn btn-text" onclick={() => (editingNotes = false)}>
@@ -286,7 +343,7 @@
           {:else}
             <p class="muted">Noch keine Notizen.</p>
           {/if}
-          {#if event.kaderArea.canEditNotes}
+          {#if event.kaderArea.canEdit}
             <div class="button-row">
               <button class="btn btn-outline" onclick={editNotes}>
                 <Icon name="note" size={20} /> Notizen bearbeiten
@@ -345,6 +402,10 @@
 
   .person.away {
     opacity: 0.55;
+  }
+
+  .pdf-actions {
+    margin: 12px 12px 0;
   }
 
   .delete {

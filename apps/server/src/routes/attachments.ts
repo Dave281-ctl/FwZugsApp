@@ -1,4 +1,3 @@
-import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { and, desc, eq, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -8,7 +7,14 @@ import type { Ctx } from '../context.js';
 import { attachments, events, messages, users } from '../db/schema.js';
 import { accessibleChats, requireChat, requireChatModule, type ChatAccess } from '../lib/chats.js';
 import { isVisible, loadEvents } from '../lib/events.js';
-import { chatDir, PREVIEWS, removeFiles, storeUpload } from '../lib/files.js';
+import {
+  chatDir,
+  contentDisposition,
+  openFile,
+  PREVIEWS,
+  removeFiles,
+  storeUpload,
+} from '../lib/files.js';
 import { HttpError, parse } from '../lib/http.js';
 import { attachmentDto } from '../lib/messages.js';
 
@@ -74,11 +80,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, ctx: Ctx) {
 
     // The path is built from the stored name, never from the request
     const suffix = variant === 'original' ? '' : variant in PREVIEWS ? `.${variant}` : '';
-    const stream = createReadStream(join(chatDir(config), a.file + suffix));
-    await new Promise<void>((resolve, reject) => {
-      stream.once('open', () => resolve());
-      stream.once('error', () => reject(notFound()));
-    });
+    const stream = await openFile(join(chatDir(config), a.file + suffix));
     reply
       .header('Cache-Control', 'private, max-age=31536000, immutable')
       .header('X-Content-Type-Options', 'nosniff');
@@ -86,10 +88,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, ctx: Ctx) {
     return reply
       .type(a.mime)
       .header('Content-Length', a.size)
-      .header(
-        'Content-Disposition',
-        `attachment; filename="datei"; filename*=UTF-8''${encodeURIComponent(a.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
-      )
+      .header('Content-Disposition', contentDisposition('attachment', a.name))
       .send(stream);
   });
 

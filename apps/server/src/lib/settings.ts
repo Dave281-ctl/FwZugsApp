@@ -24,6 +24,11 @@ export const modulesSchema = z.object({
   todos: z.boolean().default(true),
 });
 
+/** Plan 7.1: what the Kader area of an event shows. Data of the other mode stays. */
+export const planningSchema = z.object({
+  mode: z.enum(['document', 'status']).default('document'),
+});
+
 /** Plan 5.2: what the event list shows. */
 export const listSettingsSchema = z.object({
   avatars: z.boolean().default(true),
@@ -40,6 +45,7 @@ export const userDefaultsSchema = z.object({
 const SCHEMAS = {
   branding: brandingSchema,
   modules: modulesSchema,
+  planning: planningSchema,
   userDefaults: userDefaultsSchema,
 } as const;
 

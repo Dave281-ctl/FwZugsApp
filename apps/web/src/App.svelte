@@ -33,6 +33,7 @@
   import Branding from './pages/admin/Branding.svelte';
   import Categories from './pages/admin/Categories.svelte';
   import CustomFields from './pages/admin/CustomFields.svelte';
+  import KaderArea from './pages/admin/KaderArea.svelte';
   import Modules from './pages/admin/Modules.svelte';
   import NotesLog from './pages/admin/NotesLog.svelte';
   import Order from './pages/admin/Order.svelte';
@@ -150,6 +151,8 @@
       <NotesLog />
     {:else if route.path === '/admin/rechte'}
       <Permissions />
+    {:else if route.path === '/admin/kader-bereich'}
+      <KaderArea />
     {:else if route.path === '/admin/module'}
       <Modules />
     {:else if route.path === '/admin/branding'}

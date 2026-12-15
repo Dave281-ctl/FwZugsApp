@@ -34,6 +34,12 @@
   <h2 class="section-title">Organisation</h2>
   <div class="card">
     <ListLink href="/admin/kategorien" icon="tag" label="Kategorien der Termine" />
+    <ListLink
+      href="/admin/kader-bereich"
+      icon="file"
+      label="Kader-Bereich der Termine"
+      hint="Dokument oder Planungsstatus"
+    />
     <ListLink href="/admin/dienstgrade" icon="rank" label="Dienstgrade" />
     <ListLink href="/admin/rechte" icon="lock" label="Rechte der Gruppen" />
     <ListLink href="/admin/module" icon="modules" label="Module und Standards" />

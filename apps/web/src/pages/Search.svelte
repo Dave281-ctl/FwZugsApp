@@ -6,15 +6,26 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
   import CategoryIcon from '../components/CategoryIcon.svelte';
+  import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
-  import { formatWhen, formatWhenShort, localToday } from '../lib/format';
+  import { formatDay, formatWhen, formatWhenShort, localToday } from '../lib/format';
   import { displayName } from '../lib/state.svelte';
   import type { ChatType, EventCardInfo, PersonRef } from '../lib/types';
 
   interface Result {
     events: EventCardInfo[];
     people: PersonRef[];
+    documents: {
+      eventId: string;
+      eventTitle: string;
+      eventDate: string | null;
+      kind: 'kader' | 'team';
+      name: string;
+      version: number | null;
+      outdated: boolean;
+      excerpt: string;
+    }[];
     messages: {
       id: string;
       chatId: string;
@@ -31,7 +42,12 @@
   let error = $state('');
   const query = $derived(last.query.trim());
   const empty = $derived(
-    result !== null && result.events.length + result.people.length + result.messages.length === 0,
+    result !== null &&
+      result.events.length +
+        result.people.length +
+        result.documents.length +
+        result.messages.length ===
+        0,
   );
 
   $effect(() => {
@@ -91,7 +107,7 @@
     <input
       class="input"
       type="search"
-      placeholder="Termine, Personen, Nachrichten"
+      placeholder="Termine, Personen, Dokumente, Nachrichten"
       aria-label="Suchen"
       bind:value={last.query}
       {@attach focus}
@@ -124,6 +140,28 @@
           <a class="list-item" href="/personen/{p.id}">
             <Avatar person={p} size={36} />
             <span class="title">{displayName(p)}</span>
+          </a>
+        {/each}
+      </div>
+    {/if}
+    {#if result.documents.length > 0}
+      <h2 class="section-title">Dokumente</h2>
+      <div class="card">
+        {#each result.documents as d (d.eventId + d.kind)}
+          <a class="list-item" href="/termine/{d.eventId}">
+            <span class="leading"><Icon name={d.kind === 'kader' ? 'lock' : 'file'} /></span>
+            <span class="grow">
+              <span class="title">{d.name}</span>
+              <span class="sub">
+                {d.eventTitle}{d.eventDate ? ` · ${formatDay(d.eventDate)}` : ''}
+              </span>
+              {#if d.version}
+                <span class="sub">
+                  gefunden in Version {d.version}{d.outdated ? ' (nicht die neuste)' : ''}
+                </span>
+              {/if}
+              {#if d.excerpt}<span class="found">{d.excerpt}</span>{/if}
+            </span>
           </a>
         {/each}
       </div>

@@ -1,7 +1,7 @@
 import { and, eq, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { can, requirePermission, requireUser, type AuthUser } from '../auth/session.js';
+import { can, requirePermission, requireUser } from '../auth/session.js';
 import { audit, type Ctx } from '../context.js';
 import { eventCategories, eventParticipants, events, users } from '../db/schema.js';
 import { isRealDate, todayIn } from '../lib/dates.js';
@@ -13,11 +13,18 @@ import {
   loadEvents,
   participantOf,
   personRef,
+  requireEvent,
   seesKaderArea,
   sortByDate,
   sortForList,
-  type LoadedEvent,
 } from '../lib/events.js';
+import {
+  documentFilesOf,
+  firstPlanningStatus,
+  kaderPlanning,
+  removeDocuments,
+  teamPdfOf,
+} from '../lib/documents.js';
 import { filesOfEvent, removeFiles } from '../lib/files.js';
 import { HttpError, optionalText, parse, requiredText } from '../lib/http.js';
 
@@ -66,13 +73,6 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, config } = ctx;
   const today = () => todayIn(config.TZ);
 
-  /** Invisible events answer like missing ones, so nobody learns that they exist. */
-  async function loadVisible(viewer: AuthUser, id: string): Promise<LoadedEvent> {
-    const [e] = await loadEvents(db, config.TZ, eq(events.id, id));
-    if (!e || !isVisible(viewer, e)) throw new HttpError(404, 'Termin nicht gefunden');
-    return e;
-  }
-
   app.get('/api/events/mine', async (req) => {
     const viewer = requireUser(req);
     const { past } = parse(z.object({ past: z.enum(['0', '1']).default('0') }), req.query);
@@ -118,12 +118,15 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/api/events/:id', async (req) => {
     const viewer = requireUser(req);
     const { id } = parse(idParam, req.params);
-    const e = await loadVisible(viewer, id);
+    const e = await requireEvent(ctx, viewer, id);
     const kaderArea = seesKaderArea(viewer, e);
     const canEdit = canEditEvent(viewer, e.event);
+    const manages = can(viewer, 'events.kaderArea');
     return {
       ...eventDto(viewer, e, today()),
       canEdit,
+      teamPdf: await teamPdfOf(ctx, id),
+      canEditTeamPdf: canEdit || manages,
       participants: e.participants.map((p) => ({
         ...personRef(p),
         group: p.user.group,
@@ -135,7 +138,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
         ? {
             kaderArea: {
               notes: e.event.kaderNotes,
-              canEditNotes: can(viewer, 'events.kaderArea'),
+              canEdit: manages,
+              ...(await kaderPlanning(ctx, e.event)),
             },
           }
         : {}),
@@ -164,7 +168,11 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
     const id = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(events)
-        .values({ ...columns(body), createdBy: viewer.id })
+        .values({
+          ...columns(body),
+          createdBy: viewer.id,
+          planningStatusId: await firstPlanningStatus(tx),
+        })
         .returning({ id: events.id });
       if (!row) throw new Error('Termin nicht gespeichert');
       const people = participantRows(row.id, body);
@@ -177,7 +185,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
   app.put('/api/events/:id', async (req) => {
     const viewer = requirePermission(req, 'events.create');
     const { id } = parse(idParam, req.params);
-    const e = await loadVisible(viewer, id);
+    const e = await requireEvent(ctx, viewer, id);
     if (!canEditEvent(viewer, e.event)) {
       throw new HttpError(403, 'Du kannst nur deine eigenen Termine bearbeiten.');
     }
@@ -209,13 +217,15 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
   app.delete('/api/events/:id', async (req) => {
     const viewer = requirePermission(req, 'events.create');
     const { id } = parse(idParam, req.params);
-    const e = await loadVisible(viewer, id);
+    const e = await requireEvent(ctx, viewer, id);
     if (!canEditEvent(viewer, e.event)) {
       throw new HttpError(403, 'Du kannst nur deine eigenen Termine löschen.');
     }
     const files = await filesOfEvent(db, id);
+    const documents = await documentFilesOf(db, id);
     await db.delete(events).where(eq(events.id, id));
     await removeFiles(config, files);
+    await removeDocuments(config, documents);
     await audit(ctx, req, {
       action: 'event.delete',
       data: { title: e.event.title, date: e.event.date },
@@ -230,7 +240,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
       z.object({ status: z.enum(['offen', 'dabei', 'abgemeldet']) }),
       req.body,
     );
-    const e = await loadVisible(viewer, id);
+    const e = await requireEvent(ctx, viewer, id);
     if (!participantOf(e, viewer.id)) {
       throw new HttpError(403, 'Du bist zu diesem Termin nicht eingeladen.');
     }
@@ -248,7 +258,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
   app.put('/api/events/:id/kader-notes', async (req) => {
     const viewer = requireUser(req);
     const { id } = parse(idParam, req.params);
-    await loadVisible(viewer, id);
+    await requireEvent(ctx, viewer, id);
     if (!can(viewer, 'events.kaderArea')) throw new HttpError(404, 'Nicht gefunden');
     const { text } = parse(z.object({ text: optionalText(10_000) }), req.body);
     await db.update(events).set({ kaderNotes: text }).where(eq(events.id, id));

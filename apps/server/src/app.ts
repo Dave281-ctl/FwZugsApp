@@ -21,6 +21,8 @@ import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerCategoryRoutes } from './routes/categories.js';
 import { registerChatRoutes } from './routes/chats.js';
+import { registerDocumentRoutes } from './routes/documents.js';
+import { registerPlanningRoutes } from './routes/planning.js';
 import { registerEventRoutes } from './routes/events.js';
 import { registerIcalRoutes } from './routes/ical.js';
 import { registerPersonExtraRoutes } from './routes/personExtras.js';
@@ -135,6 +137,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerChatRoutes(app, opts.ctx, live);
   registerMessageRoutes(app, opts.ctx, live);
   registerAttachmentRoutes(app, opts.ctx);
+  registerDocumentRoutes(app, opts.ctx);
+  registerPlanningRoutes(app, opts.ctx);
   registerSearchRoutes(app, opts.ctx);
   app.get(
     '/api/live',

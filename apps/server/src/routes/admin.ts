@@ -20,6 +20,7 @@ import {
   brandingSchema,
   getSetting,
   modulesSchema,
+  planningSchema,
   setSetting,
   userDefaultsSchema,
 } from '../lib/settings.js';
@@ -187,17 +188,23 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/admin/settings', async (req) => {
     requireAdmin(req);
-    const [branding, modules, userDefaults] = await Promise.all([
+    const [branding, modules, planning, userDefaults] = await Promise.all([
       getSetting(db, 'branding'),
       getSetting(db, 'modules'),
+      getSetting(db, 'planning'),
       getSetting(db, 'userDefaults'),
     ]);
-    return { branding, modules, userDefaults };
+    return { branding, modules, planning, userDefaults };
   });
 
   app.put('/api/admin/settings/modules', async (req) => {
     requireAdmin(req);
     return setSetting(db, 'modules', parse(modulesSchema, req.body));
+  });
+
+  app.put('/api/admin/settings/planning', async (req) => {
+    requireAdmin(req);
+    return setSetting(db, 'planning', parse(planningSchema, req.body));
   });
 
   app.put('/api/admin/settings/user-defaults', async (req) => {

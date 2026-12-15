@@ -47,6 +47,7 @@ export const ICONS = {
   poll: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
   reply: '<path d="m9 6-5 5 5 5M4 11h9a7 7 0 0 1 7 7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/>',
+  upload: '<path d="M12 20V9M7 13l5-5 5 5M5 4h14"/>',
   download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   smile:
     '<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.5 2.5 2 4 2s3-.5 4-2M9 10v.1M15 10v.1"/>',

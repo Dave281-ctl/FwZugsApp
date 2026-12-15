@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, open, stat, unlink } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import type { Readable } from 'node:stream';
@@ -51,7 +51,7 @@ function sniff(head: Buffer): string {
 }
 
 /** Only the last part of the name, without control characters. */
-function cleanName(name: string | undefined): string {
+export function cleanName(name: string | undefined): string {
   const base = (name ?? '').split(/[\\/]/).pop() ?? '';
   // eslint-disable-next-line no-control-regex
   const clean = base.replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, '').trim();
@@ -115,19 +115,16 @@ export async function removeFiles(config: Config, files: string[]) {
   }
 }
 
-/** Streams the upload to disk, so large files never fill the memory. */
-export async function storeUpload(
-  config: Config,
-  part: { file: Readable & { truncated: boolean }; filename?: string },
-) {
-  const name = cleanName(part.filename);
-  if (BLOCKED_EXTENSIONS.has(extname(name).slice(1).toLowerCase())) {
-    part.file.resume();
-    throw new HttpError(415, 'Dieser Dateityp kann nicht verschickt werden.');
-  }
+export interface UploadPart {
+  file: Readable & { truncated: boolean };
+  filename?: string;
+}
+
+/** Streams the upload to disk under a random name, so large files never fill the memory. */
+export async function receive(config: Config, dir: string, part: UploadPart) {
   const file = randomUUID();
-  const path = join(chatDir(config), file);
-  await mkdir(chatDir(config), { recursive: true });
+  const path = join(dir, file);
+  await mkdir(dir, { recursive: true });
   try {
     await pipeline(part.file, createWriteStream(path, { flags: 'wx' }));
     if (part.file.truncated) {
@@ -135,13 +132,46 @@ export async function storeUpload(
     }
     const { size } = await stat(path);
     if (size === 0) throw new HttpError(400, 'Die Datei ist leer.');
-    const handle = await open(path);
     const head = Buffer.alloc(512);
+    const handle = await open(path);
     try {
       await handle.read(head, 0, head.length, 0);
     } finally {
       await handle.close();
     }
+    return { file, path, size, head };
+  } catch (err) {
+    await unlink(path).catch(() => {});
+    throw err;
+  }
+}
+
+/** Opens a stored file; missing on disk answers like missing in the database. */
+export async function openFile(path: string) {
+  const stream = createReadStream(path);
+  await new Promise<void>((resolve, reject) => {
+    stream.once('open', () => resolve());
+    stream.once('error', () => reject(new HttpError(404, 'Datei nicht gefunden')));
+  });
+  return stream;
+}
+
+export function contentDisposition(type: 'inline' | 'attachment', name: string): string {
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16)}`,
+  );
+  return `${type}; filename="datei"; filename*=UTF-8''${encoded}`;
+}
+
+export async function storeUpload(config: Config, part: UploadPart) {
+  const name = cleanName(part.filename);
+  if (BLOCKED_EXTENSIONS.has(extname(name).slice(1).toLowerCase())) {
+    part.file.resume();
+    throw new HttpError(415, 'Dieser Dateityp kann nicht verschickt werden.');
+  }
+  const { file, path, size, head } = await receive(config, chatDir(config), part);
+  try {
     const mime = sniff(head);
     // Formats we cannot show (e.g. HEIC without a decoder) are sent as a file
     const image = await createPreviews(path).catch(() => null);
