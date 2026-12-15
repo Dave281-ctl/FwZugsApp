@@ -1,0 +1,300 @@
+import { and, eq, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { can, requirePermission, requireUser, type AuthUser } from '../auth/session.js';
+import { audit, type Ctx } from '../context.js';
+import { eventCategories, eventParticipants, events, users } from '../db/schema.js';
+import { isRealDate, todayIn } from '../lib/dates.js';
+import {
+  canEditEvent,
+  eventDto,
+  isOver,
+  isVisible,
+  loadEvents,
+  participantOf,
+  personRef,
+  seesKaderArea,
+  sortByDate,
+  sortForList,
+  type LoadedEvent,
+} from '../lib/events.js';
+import { HttpError, optionalText, parse, requiredText } from '../lib/http.js';
+
+const idParam = z.object({ id: z.uuid() });
+const day = z.string().refine(isRealDate, 'kein gültiges Datum');
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Zeit im Format HH:MM');
+const idList = z.array(z.uuid()).max(500).default([]);
+
+const eventBody = z
+  .object({
+    categoryId: z.uuid(),
+    title: requiredText(120),
+    subtitle: optionalText(200).default(null),
+    location: optionalText(200).default(null),
+    date: day.nullable(),
+    endDate: day.nullable().default(null),
+    startTime: clock.nullable().default(null),
+    endTime: clock.nullable().default(null),
+    relevantFrom: day.nullable().default(null),
+    relevantUntil: day.nullable().default(null),
+    inviteKader: z.boolean(),
+    inviteMannschaft: z.boolean(),
+    /** Single persons in addition to, or left out of, the invited groups. */
+    include: idList,
+    exclude: idList,
+    eventKader: idList,
+  })
+  .superRefine((e, c) => {
+    const issue = (path: string, message: string) =>
+      c.addIssue({ code: 'custom', path: [path], message });
+    if (e.date) {
+      if (e.endDate && e.endDate < e.date) issue('endDate', 'liegt vor dem Beginn');
+      if (e.endTime && !e.startTime) issue('startTime', 'fehlt');
+    } else {
+      if (!e.relevantFrom) issue('relevantFrom', 'fehlt');
+      if (!e.relevantUntil) issue('relevantUntil', 'fehlt');
+      if (e.relevantFrom && e.relevantUntil && e.relevantUntil < e.relevantFrom) {
+        issue('relevantUntil', 'liegt vor «relevant ab»');
+      }
+    }
+  });
+
+type EventBody = z.infer<typeof eventBody>;
+
+export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
+  const { db, config } = ctx;
+  const today = () => todayIn(config.TZ);
+
+  /** Invisible events answer like missing ones, so nobody learns that they exist. */
+  async function loadVisible(viewer: AuthUser, id: string): Promise<LoadedEvent> {
+    const [e] = await loadEvents(db, config.TZ, eq(events.id, id));
+    if (!e || !isVisible(viewer, e)) throw new HttpError(404, 'Termin nicht gefunden');
+    return e;
+  }
+
+  app.get('/api/events/mine', async (req) => {
+    const viewer = requireUser(req);
+    const { past } = parse(z.object({ past: z.enum(['0', '1']).default('0') }), req.query);
+    const t = today();
+    const lastDaySql = sql`coalesce(${events.endDate}, ${events.date})`;
+    const where =
+      past === '1'
+        ? and(isNotNull(events.date), sql`${lastDaySql} < ${t}`)
+        : or(
+            sql`${lastDaySql} >= ${t}`,
+            and(isNull(events.date), lte(events.relevantFrom, t), gte(events.relevantUntil, t)),
+          );
+    const mine = (await loadEvents(db, config.TZ, where)).filter((e) =>
+      participantOf(e, viewer.id),
+    );
+    const sorted = past === '1' ? sortByDate(mine).reverse().slice(0, 100) : sortForList(mine, t);
+    return { today: t, events: sorted.map((e) => eventDto(viewer, e, t)) };
+  });
+
+  app.get('/api/events', async (req) => {
+    const viewer = requireUser(req);
+    const { from, to } = parse(z.object({ from: day, to: day }), req.query);
+    const t = today();
+    const list = await loadEvents(
+      db,
+      config.TZ,
+      or(
+        and(lte(events.date, to), sql`coalesce(${events.endDate}, ${events.date}) >= ${from}`),
+        and(isNull(events.date), gte(events.relevantUntil, t)),
+      ),
+    );
+    const visible = list.filter((e) => isVisible(viewer, e));
+    return {
+      today: t,
+      events: sortByDate(visible.filter((e) => e.event.date)).map((e) => eventDto(viewer, e, t)),
+      undated: sortForList(
+        visible.filter((e) => !e.event.date),
+        t,
+      ).map((e) => eventDto(viewer, e, t)),
+    };
+  });
+
+  app.get('/api/events/:id', async (req) => {
+    const viewer = requireUser(req);
+    const { id } = parse(idParam, req.params);
+    const e = await loadVisible(viewer, id);
+    const kaderArea = seesKaderArea(viewer, e);
+    const canEdit = canEditEvent(viewer, e.event);
+    return {
+      ...eventDto(viewer, e, today()),
+      canEdit,
+      participants: e.participants.map((p) => ({
+        ...personRef(p),
+        group: p.user.group,
+        status: p.status,
+        ...(kaderArea || canEdit ? { eventKader: p.eventKader } : {}),
+      })),
+      // The Mannschaft gets no hint that there is a Kader area
+      ...(kaderArea
+        ? {
+            kaderArea: {
+              notes: e.event.kaderNotes,
+              canEditNotes: can(viewer, 'events.kaderArea'),
+            },
+          }
+        : {}),
+      ...(canEdit
+        ? {
+            invite: {
+              inviteKader: e.event.inviteKader,
+              inviteMannschaft: e.event.inviteMannschaft,
+              include: [...e.overrides.values()]
+                .filter((o) => o.inclusion === 'in')
+                .map((o) => o.userId),
+              exclude: [...e.overrides.values()]
+                .filter((o) => o.inclusion === 'out')
+                .map((o) => o.userId),
+              eventKader: e.participants.filter((p) => p.eventKader).map((p) => p.user.id),
+            },
+          }
+        : {}),
+    };
+  });
+
+  app.post('/api/events', async (req) => {
+    const viewer = requirePermission(req, 'events.create');
+    const body = parse(eventBody, req.body);
+    await checkReferences(body);
+    const id = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(events)
+        .values({ ...columns(body), createdBy: viewer.id })
+        .returning({ id: events.id });
+      if (!row) throw new Error('Termin nicht gespeichert');
+      const people = participantRows(row.id, body);
+      if (people.length > 0) await tx.insert(eventParticipants).values(people);
+      return row.id;
+    });
+    return { id };
+  });
+
+  app.put('/api/events/:id', async (req) => {
+    const viewer = requirePermission(req, 'events.create');
+    const { id } = parse(idParam, req.params);
+    const e = await loadVisible(viewer, id);
+    if (!canEditEvent(viewer, e.event)) {
+      throw new HttpError(403, 'Du kannst nur deine eigenen Termine bearbeiten.');
+    }
+    const body = parse(eventBody, req.body);
+    await checkReferences(body);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(events)
+        .set({ ...columns(body), updatedAt: new Date() })
+        .where(eq(events.id, id));
+      // Reset the invitation, but keep everybody's answer
+      await tx
+        .update(eventParticipants)
+        .set({ inclusion: 'group', eventKader: false })
+        .where(eq(eventParticipants.eventId, id));
+      for (const row of participantRows(id, body)) {
+        await tx
+          .insert(eventParticipants)
+          .values(row)
+          .onConflictDoUpdate({
+            target: [eventParticipants.eventId, eventParticipants.userId],
+            set: { inclusion: row.inclusion, eventKader: row.eventKader },
+          });
+      }
+    });
+    return { ok: true };
+  });
+
+  app.delete('/api/events/:id', async (req) => {
+    const viewer = requirePermission(req, 'events.create');
+    const { id } = parse(idParam, req.params);
+    const e = await loadVisible(viewer, id);
+    if (!canEditEvent(viewer, e.event)) {
+      throw new HttpError(403, 'Du kannst nur deine eigenen Termine löschen.');
+    }
+    await db.delete(events).where(eq(events.id, id));
+    await audit(ctx, req, {
+      action: 'event.delete',
+      data: { title: e.event.title, date: e.event.date },
+    });
+    return { ok: true };
+  });
+
+  app.put('/api/events/:id/status', async (req) => {
+    const viewer = requireUser(req);
+    const { id } = parse(idParam, req.params);
+    const { status } = parse(
+      z.object({ status: z.enum(['offen', 'dabei', 'abgemeldet']) }),
+      req.body,
+    );
+    const e = await loadVisible(viewer, id);
+    if (!participantOf(e, viewer.id)) {
+      throw new HttpError(403, 'Du bist zu diesem Termin nicht eingeladen.');
+    }
+    if (isOver(e.event, today())) throw new HttpError(400, 'Dieser Termin ist schon vorbei.');
+    await db
+      .insert(eventParticipants)
+      .values({ eventId: id, userId: viewer.id, status })
+      .onConflictDoUpdate({
+        target: [eventParticipants.eventId, eventParticipants.userId],
+        set: { status, updatedAt: new Date() },
+      });
+    return { ok: true };
+  });
+
+  app.put('/api/events/:id/kader-notes', async (req) => {
+    const viewer = requireUser(req);
+    const { id } = parse(idParam, req.params);
+    await loadVisible(viewer, id);
+    if (!can(viewer, 'events.kaderArea')) throw new HttpError(404, 'Nicht gefunden');
+    const { text } = parse(z.object({ text: optionalText(10_000) }), req.body);
+    await db.update(events).set({ kaderNotes: text }).where(eq(events.id, id));
+    return { ok: true };
+  });
+
+  async function checkReferences(body: EventBody) {
+    const [category] = await db
+      .select({ id: eventCategories.id })
+      .from(eventCategories)
+      .where(eq(eventCategories.id, body.categoryId));
+    if (!category) throw new HttpError(400, 'Unbekannte Kategorie');
+    const known = new Set((await db.select({ id: users.id }).from(users)).map((u) => u.id));
+    if ([...body.include, ...body.exclude, ...body.eventKader].some((id) => !known.has(id))) {
+      throw new HttpError(400, 'Unbekannte Person');
+    }
+  }
+}
+
+function columns(b: EventBody) {
+  const dated = b.date !== null;
+  return {
+    categoryId: b.categoryId,
+    title: b.title,
+    subtitle: b.subtitle,
+    location: b.location,
+    date: b.date,
+    endDate: dated && b.endDate !== b.date ? b.endDate : null,
+    startTime: dated ? b.startTime : null,
+    endTime: dated ? b.endTime : null,
+    relevantFrom: dated ? null : b.relevantFrom,
+    relevantUntil: dated ? null : b.relevantUntil,
+    inviteKader: b.inviteKader,
+    inviteMannschaft: b.inviteMannschaft,
+  };
+}
+
+function participantRows(eventId: string, b: EventBody) {
+  const excluded = new Set(b.exclude);
+  const included = new Set(b.include.filter((id) => !excluded.has(id)));
+  const kader = new Set(b.eventKader);
+  return [...new Set([...excluded, ...included, ...kader])].map((userId) => ({
+    eventId,
+    userId,
+    inclusion: excluded.has(userId)
+      ? ('out' as const)
+      : included.has(userId)
+        ? ('in' as const)
+        : ('group' as const),
+    eventKader: kader.has(userId),
+  }));
+}

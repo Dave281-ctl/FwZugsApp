@@ -11,6 +11,10 @@ import type { Ctx } from './context.js';
 import { HttpError, registerErrorHandler } from './lib/http.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerCategoryRoutes } from './routes/categories.js';
+import { registerEventRoutes } from './routes/events.js';
+import { registerIcalRoutes } from './routes/ical.js';
+import { registerPersonExtraRoutes } from './routes/personExtras.js';
 import { registerBrandingRoutes } from './routes/branding.js';
 import { registerInvitationRoutes } from './routes/invitations.js';
 import { registerMeRoutes } from './routes/me.js';
@@ -34,9 +38,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     loggerInstance: opts.logger,
     trustProxy: opts.ctx.config.TRUST_PROXY,
-    // Log requests, but not the healthcheck that runs every 30 s
+    // Log requests, but not the healthcheck that runs every 30 s, and no addresses
+    // that contain a secret (calendar subscription, invitation)
     logController: new LogController({
-      disableRequestLogging: (req) => req.url === '/api/health',
+      disableRequestLogging: (req) =>
+        req.url === '/api/health' || /^\/(ical|einladung|api\/invite)\//.test(req.url),
     }),
   });
 
@@ -106,6 +112,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerInvitationRoutes(app, opts.ctx);
   registerAdminRoutes(app, opts.ctx);
   registerBrandingRoutes(app, opts.ctx);
+  registerCategoryRoutes(app, opts.ctx);
+  registerEventRoutes(app, opts.ctx);
+  registerPersonExtraRoutes(app, opts.ctx);
+  registerIcalRoutes(app, opts.ctx);
 
   app.get('/api/health', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store');
@@ -137,7 +147,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   }
 
   app.setNotFoundHandler((req, reply) => {
-    const isPage = req.method === 'GET' && !req.url.startsWith('/api/');
+    const isPage = req.method === 'GET' && !/^\/(api|ical)\//.test(req.url);
     if (hasWeb && isPage) {
       // SPA: client-side routes all load index.html
       return reply.header('Cache-Control', 'no-cache').sendFile('index.html');

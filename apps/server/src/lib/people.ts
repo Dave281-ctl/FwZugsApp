@@ -89,6 +89,9 @@ export async function meDto(db: Db, auth: AuthUser) {
   return {
     ...personDto(person.user, person.rank, auth),
     permissions: [...auth.permissions],
-    settings: { theme: userSetting?.theme ?? defaults.theme },
+    settings: {
+      theme: userSetting?.theme ?? defaults.theme,
+      list: { ...defaults.list, ...userSetting?.list },
+    },
   };
 }

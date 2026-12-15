@@ -17,10 +17,23 @@
     <ListLink href="/einladen" icon="invite" label="Einladungen" />
     <ListLink href="/admin/reihenfolge" icon="sort" label="Reihenfolge der Personen" />
     <ListLink href="/admin/geraete" icon="devices" label="Geräte" hint="Abmelden oder löschen" />
+    <ListLink
+      href="/admin/zusatzfelder"
+      icon="fields"
+      label="Zusatzfelder"
+      hint="Eigene Felder im Profil"
+    />
+    <ListLink
+      href="/admin/bemerkungen"
+      icon="note"
+      label="Bemerkungs-Protokoll"
+      hint="Änderungen und Datenauszug"
+    />
   </div>
 
   <h2 class="section-title">Organisation</h2>
   <div class="card">
+    <ListLink href="/admin/kategorien" icon="tag" label="Kategorien der Termine" />
     <ListLink href="/admin/dienstgrade" icon="rank" label="Dienstgrade" />
     <ListLink href="/admin/rechte" icon="lock" label="Rechte der Gruppen" />
     <ListLink href="/admin/module" icon="modules" label="Module und Standards" />

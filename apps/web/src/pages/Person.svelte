@@ -3,19 +3,56 @@
   import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
-  import { displayName } from '../lib/state.svelte';
-  import type { Person } from '../lib/types';
+  import { formatDateTime, formatFieldDate } from '../lib/format';
+  import { can, displayName } from '../lib/state.svelte';
+  import { showToast } from '../lib/toast.svelte';
+  import type { CustomField, Person } from '../lib/types';
 
   let { id }: { id: string } = $props();
 
   let person = $state<Person | null>(null);
   let error = $state('');
+  let fields = $state<CustomField[]>([]);
+
+  interface Note {
+    text: string;
+    updatedAt: string | null;
+    updatedBy: string | null;
+  }
+  /** Kader only (plan 3.3). Others get no hint that notes exist. */
+  let note = $state<Note | null>(null);
+  let draft = $state<string | null>(null);
+
+  const loadNote = async () => (note = await api.get<Note>(`/api/people/${id}/kader-note`));
+
+  async function saveNote(e: Event) {
+    e.preventDefault();
+    try {
+      await api.put(`/api/people/${id}/kader-note`, { text: draft });
+      draft = null;
+      await loadNote();
+      showToast('Gespeichert');
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
+  }
+
+  function fieldText({ type, value }: CustomField): string {
+    if (value === null) return '–';
+    if (typeof value === 'boolean') return value ? 'Ja' : 'Nein';
+    return type === 'date' ? formatFieldDate(String(value)) : String(value);
+  }
 
   $effect(() => {
     api
       .get<Person>(`/api/people/${id}`)
       .then((p) => (person = p))
       .catch((err: unknown) => (error = errorMessage(err)));
+    api
+      .get<CustomField[]>(`/api/people/${id}/custom-fields`)
+      .then((f) => (fields = f))
+      .catch(() => {});
+    if (can('people.kaderNotes')) loadNote().catch(() => {});
   });
 
   const tel = (phone: string) => phone.replace(/[^+0-9]/g, '');
@@ -79,7 +116,51 @@
           <span class="sub">Spezialisierung</span><span>{person.specialization ?? '–'}</span>
         </span>
       </div>
+      {#each fields as f (f.id)}
+        <div class="list-item">
+          <span class="leading"><Icon name="fields" /></span>
+          <span class="grow"><span class="sub">{f.name}</span><span>{fieldText(f)}</span></span>
+        </div>
+      {/each}
     </div>
+
+    {#if note}
+      <section class="kader-area">
+        <h2><Icon name="lock" size={18} /> Bemerkung · nur Kader sichtbar</h2>
+        {#if draft !== null}
+          <form onsubmit={saveNote}>
+            <label class="field">
+              <span>Bemerkung</span>
+              <textarea class="input" rows="5" maxlength="5000" bind:value={draft}></textarea>
+            </label>
+            <p class="hint">
+              Nur sachliche Angaben. Die Person kann Einsicht verlangen, und jede Änderung wird
+              protokolliert.
+            </p>
+            <div class="button-row">
+              <button class="btn btn-primary">Speichern</button>
+              <button type="button" class="btn btn-text" onclick={() => (draft = null)}>
+                Abbrechen
+              </button>
+            </div>
+          </form>
+        {:else}
+          {#if note.text}
+            <p class="text">{note.text}</p>
+          {:else}
+            <p class="muted">Keine Bemerkung.</p>
+          {/if}
+          {#if note.updatedAt}
+            <p class="hint">Zuletzt geändert: {formatDateTime(note.updatedAt)}, {note.updatedBy}</p>
+          {/if}
+          <div class="button-row">
+            <button class="btn btn-outline" onclick={() => (draft = note?.text ?? '')}>
+              Bemerkung bearbeiten
+            </button>
+          </div>
+        {/if}
+      </section>
+    {/if}
   {/if}
 </div>
 
@@ -92,7 +173,7 @@
     text-align: center;
   }
 
-  h2 {
+  .head h2 {
     margin: 12px 0 4px;
   }
 

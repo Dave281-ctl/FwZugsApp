@@ -22,6 +22,20 @@
       "when": 1797327564987,
       "tag": "0002_m1_vorbelegung",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797330229890,
+      "tag": "0003_m2_termine",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797330230530,
+      "tag": "0004_m2_kategorien",
+      "breakpoints": true
     }
   ]
 }

@@ -66,7 +66,7 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 - **Gruppe** ist entweder *Kader* oder *Mannschaft* und wird **pro Person** gespeichert. Sie bestimmt, was die Person sieht, inkl. Kader-Chat.
   - Beim Erfassen einer Person und bei jedem Wechsel des Dienstgrads wird automatisch die Standard-Gruppe des Dienstgrads gesetzt.
   - Der Admin kann die Gruppe danach pro Person frei ändern, z.B. einen Gefreiten als angehendes Kader ins Kader nehmen.
-- **Termin-Kader:** Eine Person aus der Mannschaft gilt nur für **einen Termin** als Kader. Sie sieht dort die Kader-Bereiche und den Kader-Thread, aber nicht den Kader-Chat.
+- **Termin-Kader:** Eine Person aus der Mannschaft gilt nur für **einen Termin** als Kader. Sie sieht dort die Kader-Bereiche und den Kader-Thread, aber nicht den Kader-Chat. Die Kader-Notizen kann sie lesen, aber nicht bearbeiten.
 - **Admin** ist ein zusätzliches Recht, das an beliebige Personen vergeben werden kann (mehrere Admins sind möglich). Nur Admins verwalten Rechte, Rollen, Dienstgrade, Kategorien, Module und Branding.
 - **Reihenfolge der Personen:** Der Admin legt eine feste Reihenfolge fest. Sie gilt überall, z.B. bei den Avataren in der Terminliste.
 
@@ -88,7 +88,12 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 | Kader-Bemerkungen zu Personen | – (unsichtbar) | ✔ | ✔ |
 | Benutzer, Rollen, Geräte, Module, Branding verwalten | – | – | ✔ |
 
-**Termine erstellen:** Standard ist «nur Kader». Der Admin kann das Recht zusätzlich der ganzen Mannschaft oder einzelnen Personen geben, z.B. jemandem, der den Zugsabend organisiert.
+**Termine erstellen:** Standard ist «nur Kader». Der Admin kann das Recht zusätzlich der ganzen Mannschaft oder einzelnen Personen geben, z.B. jemandem, der den Zugsabend organisiert. Personen aus der Mannschaft bearbeiten und löschen nur ihre eigenen Termine.
+
+**Wer welche Termine sieht:**
+
+- Das Kader sieht alle Termine.
+- Die Mannschaft sieht Termine, zu denen sie selbst oder die ganze Mannschaft eingeladen ist, und selbst erstellte. Reine Kadertermine sind für sie unsichtbar, auch über einen direkten Link.
 
 ### 3.3 Kader-Bemerkungen (Datenschutz)
 
@@ -167,6 +172,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   - ab 7 Tage vorher: **Wichtig** (❗ Orange);
   - ab 3 Tage vorher: **Dringend** (⚠ Rot).
 - Termine mit Datum bekommen keine Hervorhebung als Wichtig oder Dringend.
+- Wichtig und Dringend sieht nur, wer den Kader-Bereich sieht. Es ist eine Aufforderung zum Planen.
 - **Kategorien** unterscheiden sich nur dezent: Piktogramm und eine schmale farbige Kante links. Offizielle Termine haben eine geschlossene Kante, inoffizielle eine gestrichelte.
 - **Selbst wählbar** unter «Ich → Darstellung Terminliste»: Avatare, Untertitel, Ort, meine ToDos, ungelesene Thread-Nachrichten, Teilnahme-Status. Standardwerte setzt der Admin.
 - **Schnell abmelden:** Wischen nach links ergibt «Kann nicht». Bei inoffiziellen Terminen gibt es zusätzlich «Bin dabei».
@@ -192,12 +198,14 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   3. Datum, oder «noch kein Datum» mit relevant ab/bis
   4. Teilnehmende: «Ganzes Kader» / «Ganze Mannschaft» als Gruppe, einzelne Personen dazu oder weg, Termin-Kader markieren
   5. optional Ort
+- **Eingeladene Gruppen sind dynamisch:** Wer später zum Zug kommt, ist bei künftigen Terminen der Gruppe automatisch dabei, bei vergangenen nicht.
+- Wird ein Termin bearbeitet, bleiben die Antworten erhalten. Nach dem Termin lässt sich die eigene Antwort nicht mehr ändern.
 - **Kalender-Abo (iCal):** Jede Person kann unter Einstellungen einen persönlichen, geheimen Abo-Link erzeugen und jederzeit neu erzeugen, um den alten ungültig zu machen.
   - **Was synchronisiert wird,** wählt jede Person selbst:
     - Termine: keine / nur inoffizielle / alle;
     - eigene ToDos mit Fälligkeitsdatum: ja/nein.
   - **Standard:** nur inoffizielle Termine und die ToDos.
-  - Im Abo erscheinen nur Termine, zu denen die Person eingeladen oder eingeplant ist. Termine ohne Datum erscheinen nicht.
+  - Im Abo erscheinen nur Termine, zu denen die Person eingeladen oder eingeplant ist. Termine ohne Datum und abgemeldete Termine erscheinen nicht. Vergangene bleiben 90 Tage im Abo. Ohne Endzeit wird eine Dauer von 2 Stunden angenommen.
   - ToDos werden als ganztägige Einträge am Fälligkeitstag geliefert. Aufgaben im iCal-Format (VTODO) werden von vielen Kalender-Apps, z.B. Google Kalender, nicht angezeigt.
 
 ## 6. Chat
@@ -369,7 +377,7 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
     - die Gruppe, das Admin-Recht und das Deaktivieren.
   - Ändert das Kader den Dienstgrad, setzt die App automatisch die Standard-Gruppe des neuen Dienstgrads (siehe 3.1).
   - Änderungen durch andere werden im `audit_log` protokolliert (wer, wann, alter und neuer Wert).
-- **Zusatzfelder:** Der Admin kann eigene Felder definieren (Text, Zahl, Datum, Ja/Nein, Auswahl). Für jedes Feld legt er fest, wer es sieht: alle, Kader oder Admin.
+- **Zusatzfelder:** Der Admin kann eigene Felder definieren (Text, Zahl, Datum, Ja/Nein, Auswahl). Für jedes Feld legt er fest, wer es sieht: alle, Kader oder Admin. Der Feldtyp lässt sich nachträglich nicht ändern.
 
 ### 10.2 Benutzer-Einstellungen
 
@@ -550,7 +558,7 @@ FwZugsApp/
 |---|---|---|
 | M0 | Grundgerüst: Monorepo, CI, Dockerfile, Compose, Healthcheck, Migrationen, Erst-Admin | Läuft leer auf dem NAS |
 | M1 | Login per Code, Einladungen, Profile, Dienstgrade, Rollen/Rechte, Geräte, Personenliste mit Anruf, Branding, Module, Hell/Dunkel | Erstes Release 0.0.1 |
-| M2 | Kategorien, Termine (mit/ohne Datum), Teilnahme, Terminliste, Kalender, Detailansicht, iCal-Abo | |
+| M2 | Kategorien, Termine (mit/ohne Datum), Teilnahme, Terminliste, Kalender, Detailansicht, iCal-Abo, Zusatzfelder, Kader-Bemerkungen mit Protokoll | |
 | M3 | Chat: Zug/Kader/Gruppen/Direkt, Threads, Reaktionen, Umfragen, Medien/Galerie, Suche | |
 | M4 | Kader-Dokument mit Versionen oder Planungsstatus, Mannschafts-PDF, Volltextsuche im Dokumentinhalt | |
 | M5 | Push und Mail, Nachtruhe, Ferien, Erinnerungen, Absender-Hinweis, Push-Monitoring, Onboarding | |

@@ -6,11 +6,31 @@ Installierbare WebApp (PWA) für einen Feuerwehrzug: Termine, Chat, Dokumente un
 
 ## Installation (Kurzfassung)
 
-1. Den Ordner [`deploy/`](deploy/) auf das NAS kopieren.
-2. `.env.example` nach `.env` kopieren und ausfüllen.
-3. Im Container Manager ein Projekt mit `docker-compose.yml` erstellen.
-4. Im Synology Reverse Proxy `https://<deine-domain>` auf `http://localhost:<APP_PORT>` weiterleiten und WebSocket aktivieren.
-5. Mit der Adresse aus `INITIAL_ADMIN_EMAIL` anmelden.
+1. Auf dem NAS einen Ordner anlegen, z.B. `/volume1/docker/fwzugsapp`, und die zwei Dateien aus [`deploy/`](deploy/) hineinkopieren.
+2. Darin die Datenordner **vor dem ersten Start** anlegen. Fehlen sie, bricht der Container Manager mit «Bind mount failed» ab.
+
+   ```
+   fwzugsapp/
+   ├─ docker-compose.yml
+   ├─ .env
+   ├─ backups/
+   └─ data/
+      ├─ postgres/
+      └─ uploads/
+   ```
+
+3. `.env.example` nach `.env` kopieren und ausfüllen. `PUID` und `PGID` zeigt per SSH der Befehl `id <benutzer>`.
+4. `data/uploads` und `backups` müssen diesem Benutzer gehören, sonst kann die App keine Bilder speichern. Per SSH (IDs anpassen):
+
+   ```sh
+   cd /volume1/docker/fwzugsapp
+   mkdir -p data/postgres data/uploads backups
+   sudo chown -R 1026:100 data/uploads backups
+   ```
+
+5. Im Container Manager ein Projekt mit `docker-compose.yml` erstellen.
+6. Im Synology Reverse Proxy `https://<deine-domain>` auf `http://localhost:<APP_PORT>` weiterleiten und WebSocket aktivieren.
+7. Mit der Adresse aus `INITIAL_ADMIN_EMAIL` anmelden.
 
 Eine ausführliche Anleitung folgt.
 

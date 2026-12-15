@@ -25,6 +25,8 @@ const schema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
+  /** Time zone for «today», reminders and the calendar subscription. */
+  TZ: z.string().default('Europe/Zurich'),
   UPLOAD_DIR: z.string().default('./data/uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(200),
   SMTP_HOST: optional(z.string()),

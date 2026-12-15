@@ -1,0 +1,298 @@
+<script lang="ts">
+  import Avatar from '../components/Avatar.svelte';
+  import CategoryIcon from '../components/CategoryIcon.svelte';
+  import Icon from '../components/Icon.svelte';
+  import TopBar from '../components/TopBar.svelte';
+  import { api, errorMessage } from '../lib/api';
+  import { formatDay, formatWhen, localToday } from '../lib/format';
+  import { goBack } from '../lib/router.svelte';
+  import { app, displayName } from '../lib/state.svelte';
+  import { showToast } from '../lib/toast.svelte';
+  import type { EventDetail, Status } from '../lib/types';
+
+  let { id }: { id: string } = $props();
+
+  let event = $state<EventDetail | null>(null);
+  let error = $state('');
+  let busy = $state(false);
+  let notes = $state('');
+  let editingNotes = $state(false);
+
+  const today = localToday();
+
+  async function load() {
+    try {
+      event = await api.get<EventDetail>(`/api/events/${id}`);
+    } catch (err) {
+      error = errorMessage(err);
+    }
+  }
+
+  $effect(() => {
+    load();
+  });
+
+  const groups = $derived(
+    [
+      { title: 'Kader', people: event?.participants.filter((p) => p.group === 'kader') ?? [] },
+      {
+        title: 'Mannschaft',
+        people: event?.participants.filter((p) => p.group === 'mannschaft') ?? [],
+      },
+    ].filter((g) => g.people.length > 0),
+  );
+
+  /** «6 von 8» counts everyone who has not declined; unofficial events count the yes answers. */
+  function count(people: EventDetail['participants']): string {
+    const n = event?.category.official
+      ? people.filter((p) => p.status !== 'abgemeldet').length
+      : people.filter((p) => p.status === 'dabei').length;
+    return `${n} von ${people.length} ${event?.category.official ? 'nicht abgemeldet' : 'dabei'}`;
+  }
+
+  async function respond(status: Status) {
+    if (!event) return;
+    busy = true;
+    // A second tap takes the answer back
+    const next = event.myStatus === status ? 'offen' : status;
+    try {
+      await api.put(`/api/events/${id}/status`, { status: next });
+      event.myStatus = next;
+      const me = event.participants.find((p) => p.id === app.me?.id);
+      if (me) me.status = next;
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    } finally {
+      busy = false;
+    }
+  }
+
+  function editNotes() {
+    notes = event?.kaderArea?.notes ?? '';
+    editingNotes = true;
+  }
+
+  async function saveNotes(e: Event) {
+    e.preventDefault();
+    if (!event?.kaderArea) return;
+    try {
+      await api.put(`/api/events/${id}/kader-notes`, { text: notes });
+      event.kaderArea.notes = notes.trim() || null;
+      editingNotes = false;
+      showToast('Gespeichert');
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
+  }
+
+  async function remove() {
+    if (!event || !confirm(`Termin «${event.title}» für alle löschen?`)) return;
+    try {
+      await api.del(`/api/events/${id}`);
+      showToast('Termin gelöscht');
+      goBack('/kalender');
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
+  }
+
+  const mapUrl = (place: string) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+</script>
+
+<div class="page">
+  <TopBar title={event?.category.name ?? 'Termin'} back="/termine">
+    {#snippet actions()}
+      {#if event?.canEdit}
+        <a class="icon-btn" href="/termine/{id}/bearbeiten" aria-label="Termin bearbeiten">
+          <Icon name="edit" />
+        </a>
+      {/if}
+    {/snippet}
+  </TopBar>
+
+  {#if error}
+    <p class="empty error-text">{error}</p>
+  {:else if event}
+    <div class="head">
+      <CategoryIcon category={event.category} size={36} />
+      <div class="grow">
+        <h2>{event.title}</h2>
+        {#if event.subtitle}<p class="muted">{event.subtitle}</p>{/if}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="list-item">
+        <span class="leading"><Icon name="clock" /></span>
+        <span class="grow">
+          <span>{formatWhen(event, today)}</span>
+          {#if !event.date && event.relevantFrom && event.relevantUntil}
+            <span class="sub">
+              relevant {formatDay(event.relevantFrom, today)} – {formatDay(
+                event.relevantUntil,
+                today,
+              )}
+            </span>
+          {/if}
+        </span>
+        {#if event.urgency === 'dringend'}
+          <span class="badge urgent">⚠ Dringend</span>
+        {:else if event.urgency === 'wichtig'}
+          <span class="badge important">❗ Wichtig</span>
+        {/if}
+      </div>
+      {#if event.location}
+        <a
+          class="list-item"
+          href={mapUrl(event.location)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="leading"><Icon name="pin" /></span>
+          <span class="grow">
+            <span>{event.location}</span><span class="sub">Karte öffnen</span>
+          </span>
+          <span class="muted"><Icon name="chevron" size={20} /></span>
+        </a>
+      {/if}
+    </div>
+
+    {#if event.canRespond}
+      <div class="answer">
+        <button
+          class="btn btn-outline"
+          class:yes={event.myStatus === 'dabei'}
+          aria-pressed={event.myStatus === 'dabei'}
+          disabled={busy}
+          onclick={() => respond('dabei')}
+        >
+          <Icon name="check" size={20} />
+          {event.category.official ? 'Dabei' : 'Bin dabei'}
+        </button>
+        <button
+          class="btn btn-outline"
+          class:no={event.myStatus === 'abgemeldet'}
+          aria-pressed={event.myStatus === 'abgemeldet'}
+          disabled={busy}
+          onclick={() => respond('abgemeldet')}
+        >
+          <Icon name="close" size={20} /> Kann nicht
+        </button>
+      </div>
+    {/if}
+
+    {#each groups as g (g.title)}
+      <h2 class="section-title">{g.title} · {count(g.people)}</h2>
+      <div class="card">
+        {#each g.people as p (p.id)}
+          <a
+            class="list-item person"
+            class:away={p.status === 'abgemeldet'}
+            href="/personen/{p.id}"
+          >
+            <Avatar person={p} size={36} />
+            <span class="grow">
+              <span class="title">
+                {#if p.rankShort}<span class="muted">{p.rankShort}</span>{/if}
+                {displayName(p)}
+              </span>
+              {#if p.eventKader}<span class="sub">Termin-Kader</span>{/if}
+            </span>
+            {#if p.status === 'dabei'}
+              <span class="badge yes"><Icon name="check" size={14} /> Dabei</span>
+            {:else if p.status === 'abgemeldet'}
+              <span class="badge"><Icon name="close" size={14} /> Abgemeldet</span>
+            {/if}
+          </a>
+        {/each}
+      </div>
+    {:else}
+      <p class="empty">Noch niemand eingeladen.</p>
+    {/each}
+
+    {#if event.kaderArea}
+      <section class="kader-area">
+        <h2><Icon name="lock" size={18} /> Nur Kader sichtbar</h2>
+        {#if editingNotes}
+          <form onsubmit={saveNotes}>
+            <label class="field">
+              <span>Notizen</span>
+              <textarea class="input" rows="6" maxlength="10000" bind:value={notes}></textarea>
+            </label>
+            <button class="btn btn-primary">Speichern</button>
+            <button type="button" class="btn btn-text" onclick={() => (editingNotes = false)}>
+              Abbrechen
+            </button>
+          </form>
+        {:else}
+          {#if event.kaderArea.notes}
+            <p class="text">{event.kaderArea.notes}</p>
+          {:else}
+            <p class="muted">Noch keine Notizen.</p>
+          {/if}
+          {#if event.kaderArea.canEditNotes}
+            <div class="button-row">
+              <button class="btn btn-outline" onclick={editNotes}>
+                <Icon name="note" size={20} /> Notizen bearbeiten
+              </button>
+            </div>
+          {/if}
+        {/if}
+      </section>
+    {/if}
+
+    {#if event.canEdit}
+      <div class="content delete">
+        <button class="btn btn-danger btn-block" onclick={remove}>Termin löschen</button>
+      </div>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px 16px 16px;
+  }
+
+  .head h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .head p {
+    margin: 4px 0 0;
+  }
+
+  .answer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 12px;
+  }
+
+  .answer .yes {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+  }
+
+  .answer .no {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+
+  .person.away {
+    opacity: 0.55;
+  }
+
+  .delete {
+    margin-top: 24px;
+  }
+</style>

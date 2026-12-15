@@ -68,3 +68,25 @@ export async function renderIcon(name: IconName, logoPng: Buffer, background: st
     .png()
     .toBuffer();
 }
+
+/**
+ * Own category icon (plan 10.3: SVG or PNG). SVG is converted to PNG, so no
+ * foreign SVG code (scripts, external links) ever reaches a browser.
+ */
+export async function processCategoryIcon(input: Buffer): Promise<Buffer> {
+  // Bitmap formats never start with «<»; sharp rejects everything that is not a real SVG
+  const start = input.subarray(0, 2000).toString('utf8').trimStart();
+  const isSvg = start.startsWith('<') && start.includes('<svg');
+  try {
+    const image = isSvg
+      ? sharp(input, { density: 300, limitInputPixels: 60_000_000 })
+      : await load(input);
+    return await image
+      .resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png()
+      .toBuffer();
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(415, 'Das Symbol konnte nicht gelesen werden (SVG oder PNG).');
+  }
+}

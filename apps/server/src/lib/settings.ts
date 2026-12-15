@@ -24,8 +24,17 @@ export const modulesSchema = z.object({
   todos: z.boolean().default(true),
 });
 
+/** Plan 5.2: what the event list shows. */
+export const listSettingsSchema = z.object({
+  avatars: z.boolean().default(true),
+  subtitle: z.boolean().default(true),
+  location: z.boolean().default(false),
+  status: z.boolean().default(true),
+});
+
 export const userDefaultsSchema = z.object({
   theme: z.enum(['dark', 'light', 'system']).default('dark'),
+  list: listSettingsSchema.prefault({}),
 });
 
 const SCHEMAS = {
