@@ -12,6 +12,23 @@ export async function loadConfig() {
   applyBranding();
 }
 
+/**
+ * When the app comes back to the front: settings the admin changed, and after an update the
+ * new version. `busy` says whether something typed would be lost.
+ */
+export function watchVersion(busy: () => boolean): () => void {
+  const check = async () => {
+    if (document.visibilityState !== 'visible' || !app.config) return;
+    const before = app.config.version;
+    await loadConfig().catch(() => {});
+    if (app.config.version === before) return;
+    if (busy()) app.config.version = before;
+    else location.reload();
+  };
+  document.addEventListener('visibilitychange', check);
+  return () => document.removeEventListener('visibilitychange', check);
+}
+
 export async function loadMe() {
   try {
     app.me = await api.get<Me>('/api/me');

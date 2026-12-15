@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   image:
-    name: App-Image bauen und veröffentlichen
+    name: Images bauen und veröffentlichen
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,4 +41,18 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ steps.version.outputs.version }}
+      - id: meta-updater
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/dave281-ctl/fwzugsapp-updater
+          # «latest» as well: the updater does not update itself
+          tags: type=semver,pattern={{version}}
+      - uses: docker/build-push-action@v7
+        with:
+          context: updater
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta-updater.outputs.tags }}
+          labels: ${{ steps.meta-updater.outputs.labels }}
           build-args: APP_VERSION=${{ steps.version.outputs.version }}

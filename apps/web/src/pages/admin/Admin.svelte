@@ -51,4 +51,14 @@
     />
     <ListLink href="/admin/branding" icon="palette" label="Branding" hint="Name, Farben, Logo" />
   </div>
+
+  <h2 class="section-title">Betrieb</h2>
+  <div class="card">
+    <ListLink
+      href="/admin/system"
+      icon="devices"
+      label="System"
+      hint="Version, Updates, Backups und Speicher"
+    />
+  </div>
 </div>

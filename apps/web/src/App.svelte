@@ -3,11 +3,11 @@
   import TabBar from './components/TabBar.svelte';
   import Toast from './components/Toast.svelte';
   import { errorMessage, setUnauthorizedHandler } from './lib/api';
-  import { watchChats } from './lib/chats.svelte';
+  import { drafts, watchChats } from './lib/chats.svelte';
   import { startLive } from './lib/live';
   import { startPush, syncPush } from './lib/push.svelte';
   import { match, navigate, route, startRouter } from './lib/router.svelte';
-  import { app, loadConfig, loadMe } from './lib/state.svelte';
+  import { app, loadConfig, loadMe, watchVersion } from './lib/state.svelte';
   import { showToast } from './lib/toast.svelte';
   import Attendance from './pages/Attendance.svelte';
   import Absences from './pages/Absences.svelte';
@@ -44,8 +44,10 @@
   import NotesLog from './pages/admin/NotesLog.svelte';
   import Order from './pages/admin/Order.svelte';
   import Permissions from './pages/admin/Permissions.svelte';
+  import Privacy from './pages/Privacy.svelte';
   import Push from './pages/admin/Push.svelte';
   import Ranks from './pages/admin/Ranks.svelte';
+  import System from './pages/admin/System.svelte';
 
   let fatal = $state('');
 
@@ -69,6 +71,17 @@
     const stops = [watchChats(), startLive()];
     return () => stops.forEach((stop) => stop());
   });
+
+  // A reload must not throw away what somebody is writing
+  $effect(() =>
+    watchVersion(
+      () =>
+        Object.values(drafts).some((text) => text.trim()) ||
+        [...document.querySelectorAll<HTMLInputElement>('form input, form textarea')].some(
+          (field) => field.value !== field.defaultValue,
+        ),
+    ),
+  );
 
   const personId = $derived(app.me?.id);
   $effect(() => {
@@ -145,6 +158,8 @@
       <Person id={person.id} />
     {:else if route.path === '/ich'}
       <Me />
+    {:else if route.path === '/ich/datenschutz'}
+      <Privacy />
     {:else if route.path === '/ich/geraete'}
       <Devices />
     {:else if route.path === '/ich/mitteilungen'}
@@ -179,6 +194,8 @@
       <KaderArea />
     {:else if route.path === '/admin/module'}
       <Modules />
+    {:else if route.path === '/admin/system'}
+      <System />
     {:else if route.path === '/admin/push'}
       <Push />
     {:else if route.path === '/admin/branding'}

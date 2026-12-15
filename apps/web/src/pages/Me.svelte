@@ -91,6 +91,12 @@
   <h2 class="section-title">Hilfe</h2>
   <div class="card">
     <ListLink href="/ich/hilfe" icon="help" label="Einführung nochmals ansehen" />
+    <ListLink
+      href="/ich/datenschutz"
+      icon="info"
+      label="Datenschutz und Kleingedrucktes"
+      hint="Version {app.config?.version}"
+    />
   </div>
 
   <div class="content">
