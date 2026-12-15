@@ -25,5 +25,5 @@ updates:
       interval: weekly
     ignore:
       # The backup programs must match the database in docker-compose.yml
-      - dependency-name: postgres
+      - dependency-name: 'library/postgres'
         update-types: ['version-update:semver-major']
