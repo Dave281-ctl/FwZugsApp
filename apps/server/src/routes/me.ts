@@ -3,11 +3,21 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { clearSessionCookie, requireUser } from '../auth/session.js';
 import type { Ctx } from '../context.js';
-import { sessions, userSettings } from '../db/schema.js';
+import { pushSubscriptions, sessions, userSettings } from '../db/schema.js';
 import { HttpError, parse } from '../lib/http.js';
 import { getSetting, listSettingsSchema } from '../lib/settings.js';
 
-export function deviceDto(row: typeof sessions.$inferSelect, currentSessionId?: string) {
+/** Sessions with active push. */
+export async function pushSessions(db: Ctx['db']): Promise<Set<string>> {
+  const rows = await db.select({ id: pushSubscriptions.sessionId }).from(pushSubscriptions);
+  return new Set(rows.map((r) => r.id));
+}
+
+export function deviceDto(
+  row: typeof sessions.$inferSelect,
+  push: Set<string>,
+  currentSessionId?: string,
+) {
   return {
     id: row.id,
     label: row.deviceLabel,
@@ -16,6 +26,7 @@ export function deviceDto(row: typeof sessions.$inferSelect, currentSessionId?: 
     expiresAt: row.expiresAt,
     revoked: row.revokedAt !== null,
     current: row.id === currentSessionId,
+    push: row.revokedAt === null && push.has(row.id),
   };
 }
 
@@ -49,7 +60,8 @@ export function registerMeRoutes(app: FastifyInstance, ctx: Ctx) {
       .from(sessions)
       .where(eq(sessions.userId, user.id))
       .orderBy(desc(sessions.lastUsedAt));
-    return rows.map((r) => deviceDto(r, user.sessionId));
+    const push = await pushSessions(db);
+    return rows.map((r) => deviceDto(r, push, user.sessionId));
   });
 
   /** Plan 4.5: users log out their own devices. */

@@ -43,6 +43,13 @@
   <h2 class="section-title">Einstellungen</h2>
   <div class="card">
     <ListLink href="/personen/{me.id}/bearbeiten" icon="edit" label="Profil bearbeiten" />
+    <ListLink
+      href="/ich/mitteilungen"
+      icon="bell"
+      label="Mitteilungen"
+      hint="Push, Mail und Erinnerungen"
+    />
+    <ListLink href="/ich/ferien" icon="moon" label="Nachtruhe und Ferien" />
     <ListLink href="/ich/geraete" icon="devices" label="Geräte" hint="Wo du angemeldet bist" />
     <ListLink href="/ich/terminliste" icon="list" label="Darstellung Terminliste" />
     <ListLink
@@ -80,6 +87,11 @@
       {/if}
     </div>
   {/if}
+
+  <h2 class="section-title">Hilfe</h2>
+  <div class="card">
+    <ListLink href="/ich/hilfe" icon="help" label="Einführung nochmals ansehen" />
+  </div>
 
   <div class="content">
     <button class="btn btn-outline btn-block" onclick={logout}>Abmelden</button>

@@ -3,12 +3,14 @@ import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { auditLog } from './db/schema.js';
 import type { Mailer } from './lib/mailer.js';
+import type { PushSender } from './lib/push.js';
 
 /** Shared dependencies of all routes. */
 export interface Ctx {
   db: Db;
   config: Config;
   mailer: Mailer;
+  push: PushSender;
 }
 
 export function publicUrl(ctx: Ctx, req: FastifyRequest): string {

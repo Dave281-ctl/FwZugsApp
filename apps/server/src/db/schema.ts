@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { NotifySettings } from '../lib/notifySettings.js';
 import {
   bigint,
   bigserial,
@@ -83,8 +84,34 @@ export const userSettings = pgTable('user_settings', {
   icalEnabled: boolean('ical_enabled').notNull().default(false),
   icalEvents: text('ical_events').$type<IcalEvents>().notNull().default('unofficial'),
   icalTodos: boolean('ical_todos').notNull().default(true),
+  /** Plan 9 and 10.2, see lib/notifySettings.ts; null = defaults. */
+  notify: jsonb('notify').$type<NotifySettings>(),
+  /** Onboarding finished or skipped (plan 12). */
+  onboardedAt: timestamp('onboarded_at', { withTimezone: true }),
+  /** Last friendly reminder to switch on push (plan 9.7). */
+  pushHintAt: timestamp('push_hint_at', { withTimezone: true }),
   updatedAt: updatedAt(),
 });
+
+/** Plan 9.4: no push and no mail from the first to the last day. */
+export const absences = pgTable(
+  'absences',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    fromDay: date('from_day').notNull(),
+    toDay: date('to_day').notNull(),
+    /** The summary afterwards was sent, or there was nothing to tell. */
+    summarizedAt: timestamp('summarized_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('absences_user_idx').on(t.userId),
+    check('absences_order', sql`${t.toDay} >= ${t.fromDay}`),
+  ],
+);
 
 /** Plan 4.4/4.5: a session is a device. Only the hash of the token is stored. */
 export const sessions = pgTable(
@@ -551,5 +578,79 @@ export const attachments = pgTable(
   (t) => [
     index('attachments_message_idx').on(t.messageId),
     index('attachments_chat_idx').on(t.chatId, t.createdAt),
+  ],
+);
+
+// --- Notifications (plan 9) ---
+
+/** Web push of one device. Ends with its session. */
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sessionId: uuid('session_id')
+    .notNull()
+    .unique()
+    .references(() => sessions.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  createdAt: createdAt(),
+});
+
+export type NotificationType =
+  'invite' | 'changed' | 'cancelled' | 'message' | 'reminder' | 'summary' | 'test';
+
+/**
+ * Queue and log in one: one row per person and channel. The text is only put together
+ * when it is sent, so contents of chats are not stored a second time.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').$type<NotificationType>().notNull(),
+    channel: text('channel').$type<'push' | 'mail'>().notNull(),
+    /** Several waiting ones of the same group become a single notification. */
+    groupKey: text('group_key').notNull(),
+    /** Makes sure that a reminder exists only once. */
+    dedupeKey: text('dedupe_key').unique(),
+    eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }),
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'cascade' }),
+    data: jsonb('data').$type<Record<string, string | number | null>>(),
+    state: text('state').$type<'pending' | 'done' | 'skipped'>().notNull().default('pending'),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('notifications_pending_idx')
+      .on(t.dueAt)
+      .where(sql`${t.state} = 'pending'`),
+    index('notifications_group_idx').on(t.userId, t.groupKey),
+  ],
+);
+
+/** Plan 9.6: one row per device (push) or mail. */
+export const notificationDeliveries = pgTable(
+  'notification_deliveries',
+  {
+    /** Also the secret with which the device confirms that it was shown. */
+    id: uuid('id').primaryKey().defaultRandom(),
+    notificationId: uuid('notification_id')
+      .notNull()
+      .references(() => notifications.id, { onDelete: 'cascade' }),
+    device: text('device'),
+    status: text('status')
+      .$type<'sending' | 'sent' | 'delivered' | 'failed'>()
+      .notNull()
+      .default('sending'),
+    error: text('error'),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('notification_deliveries_notification_idx').on(t.notificationId),
+    index('notification_deliveries_created_idx').on(t.createdAt),
   ],
 );

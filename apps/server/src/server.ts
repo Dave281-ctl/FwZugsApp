@@ -10,6 +10,7 @@ import { ensureFixedChats } from './db/fixedChats.js';
 import { ensureInitialAdmin } from './db/initialAdmin.js';
 import { runMigrations } from './db/migrate.js';
 import { createMailer } from './lib/mailer.js';
+import { createPushSender } from './lib/push.js';
 import { APP_VERSION } from './version.js';
 
 // src/server.ts (dev) and dist/server.js (build) both sit one level below the package root
@@ -35,7 +36,7 @@ async function main() {
   const app = await buildApp({
     logger: log,
     version: APP_VERSION,
-    ctx: { db, config, mailer: createMailer(config, log) },
+    ctx: { db, config, mailer: createMailer(config, log), push: createPushSender(db, config) },
     checkDb: async () => {
       await db.execute(sql`select 1`);
     },
@@ -55,6 +56,7 @@ async function main() {
   process.on('SIGINT', () => void shutdown('SIGINT'));
 
   await app.listen({ host: config.HOST, port: config.PORT });
+  app.notifier.start();
 }
 
 main().catch((err: unknown) => {

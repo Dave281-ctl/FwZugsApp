@@ -43,6 +43,12 @@
     <ListLink href="/admin/dienstgrade" icon="rank" label="Dienstgrade" />
     <ListLink href="/admin/rechte" icon="lock" label="Rechte der Gruppen" />
     <ListLink href="/admin/module" icon="modules" label="Module und Standards" />
+    <ListLink
+      href="/admin/push"
+      icon="bell"
+      label="Push-Monitoring"
+      hint="Wer Push hat und was ankommt"
+    />
     <ListLink href="/admin/branding" icon="palette" label="Branding" hint="Name, Farben, Logo" />
   </div>
 </div>

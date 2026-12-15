@@ -1,8 +1,15 @@
+<script lang="ts" module>
+  // The hint about quiet hours and holidays does not come with every single message
+  const NOTICE_EVERY_MS = 30 * 60 * 1000;
+  const noticed: Record<string, number> = {};
+</script>
+
 <script lang="ts">
   import { tick } from 'svelte';
   import Avatar from '../components/Avatar.svelte';
   import ChatAvatar from '../components/ChatAvatar.svelte';
   import Composer from '../components/Composer.svelte';
+  import HeldNotice from '../components/HeldNotice.svelte';
   import Icon from '../components/Icon.svelte';
   import Lightbox from '../components/Lightbox.svelte';
   import MessageBubble from '../components/MessageBubble.svelte';
@@ -12,10 +19,11 @@
   import { preview } from '../lib/chats.svelte';
   import { dayOf, formatDayShort, formatRelativeDay, formatWhenShort } from '../lib/format';
   import { onLive, type LiveEvent } from '../lib/live';
+  import { clearNotifications } from '../lib/push.svelte';
   import { goBack, navigate } from '../lib/router.svelte';
   import { app, displayName } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
-  import type { Attachment, ChatDetail, Message, ThreadInfo } from '../lib/types';
+  import type { Attachment, ChatDetail, Held, Message, ThreadInfo } from '../lib/types';
 
   /** target: message to show, e.g. from the search. */
   let { id, target }: { id: string; target?: string } = $props();
@@ -193,6 +201,7 @@
     const seq = lastSeq();
     if (hasAfter || seq <= marked || document.visibilityState !== 'visible') return;
     marked = seq;
+    clearNotifications(`chat:${id}`).catch(() => {});
     api.put(`/api/chats/${id}/read`, { seq }).catch(() => (marked = 0));
   }
 
@@ -357,7 +366,14 @@
     });
   }
 
+  let held = $state<Held | null>(null);
+
   async function sent(message: Message) {
+    const { quiet = [], absent = [] } = message.held ?? {};
+    if (quiet.length + absent.length > 0 && Date.now() - (noticed[id] ?? 0) > NOTICE_EVERY_MS) {
+      noticed[id] = Date.now();
+      held = { quiet, absent };
+    }
     if (hasAfter) return toBottom();
     firstUnread = null;
     atBottom = true;
@@ -468,6 +484,7 @@
         {#if unseen > 0}<span class="unread">{unseen}</span>{/if}
       </div>
     {/if}
+    {#if held}<HeldNotice {held} onclose={() => (held = null)} />{/if}
     {#if chat?.canWrite}
       <Composer {chat} bind:replyTo bind:editing onsent={sent} />
     {:else if chat}

@@ -1,12 +1,15 @@
 <script lang="ts">
+  import PushHint from './components/PushHint.svelte';
   import TabBar from './components/TabBar.svelte';
   import Toast from './components/Toast.svelte';
   import { errorMessage, setUnauthorizedHandler } from './lib/api';
   import { watchChats } from './lib/chats.svelte';
   import { startLive } from './lib/live';
+  import { startPush, syncPush } from './lib/push.svelte';
   import { match, navigate, route, startRouter } from './lib/router.svelte';
   import { app, loadConfig, loadMe } from './lib/state.svelte';
   import { showToast } from './lib/toast.svelte';
+  import Absences from './pages/Absences.svelte';
   import Calendar from './pages/Calendar.svelte';
   import Chat from './pages/Chat.svelte';
   import ChatInfo from './pages/ChatInfo.svelte';
@@ -23,6 +26,8 @@
   import Me from './pages/Me.svelte';
   import Media from './pages/Media.svelte';
   import NewChat from './pages/NewChat.svelte';
+  import Notifications from './pages/Notifications.svelte';
+  import Onboarding from './pages/Onboarding.svelte';
   import People from './pages/People.svelte';
   import Person from './pages/Person.svelte';
   import PersonEdit from './pages/PersonEdit.svelte';
@@ -38,11 +43,13 @@
   import NotesLog from './pages/admin/NotesLog.svelte';
   import Order from './pages/admin/Order.svelte';
   import Permissions from './pages/admin/Permissions.svelte';
+  import Push from './pages/admin/Push.svelte';
   import Ranks from './pages/admin/Ranks.svelte';
 
   let fatal = $state('');
 
   startRouter();
+  startPush();
   setUnauthorizedHandler(() => {
     app.me = null;
     showToast('Du wurdest abgemeldet.', 'error');
@@ -60,6 +67,11 @@
     if (!inside) return;
     const stops = [watchChats(), startLive()];
     return () => stops.forEach((stop) => stop());
+  });
+
+  const personId = $derived(app.me?.id);
+  $effect(() => {
+    if (personId) syncPush().catch(() => {});
   });
 
   const adminOnly = $derived(route.path.startsWith('/admin'));
@@ -81,6 +93,8 @@
   <Login />
 {:else if !app.me.profileComplete}
   <PersonEdit id={app.me.id} onboarding />
+{:else if !app.me.onboarded}
+  <Onboarding />
 {:else}
   {@const person = match<'id'>('/personen/:id')}
   {@const personEdit = match<'id'>('/personen/:id/bearbeiten')}
@@ -129,6 +143,12 @@
       <Me />
     {:else if route.path === '/ich/geraete'}
       <Devices />
+    {:else if route.path === '/ich/mitteilungen'}
+      <Notifications />
+    {:else if route.path === '/ich/ferien'}
+      <Absences />
+    {:else if route.path === '/ich/hilfe'}
+      <Onboarding repeat />
     {:else if route.path === '/ich/terminliste'}
       <ListSettings />
     {:else if route.path === '/ich/kalender-abo'}
@@ -155,6 +175,8 @@
       <KaderArea />
     {:else if route.path === '/admin/module'}
       <Modules />
+    {:else if route.path === '/admin/push'}
+      <Push />
     {:else if route.path === '/admin/branding'}
       <Branding />
     {:else if route.path === '/admin/geraete'}
@@ -163,7 +185,10 @@
       <Placeholder title="Nicht gefunden" text="Diese Seite gibt es nicht." />
     {/if}
   {/key}
-  {#if !inChat}<TabBar />{/if}
+  {#if !inChat}
+    <TabBar />
+    <PushHint />
+  {/if}
 {/if}
 
 <Toast />
