@@ -9,6 +9,7 @@ import { describeStartError } from './db/errors.js';
 import { ensureFixedChats } from './db/fixedChats.js';
 import { ensureInitialAdmin } from './db/initialAdmin.js';
 import { runMigrations } from './db/migrate.js';
+import { startCleanup } from './lib/cleanup.js';
 import { createMailer } from './lib/mailer.js';
 import { createPushSender } from './lib/push.js';
 import { APP_VERSION } from './version.js';
@@ -33,21 +34,29 @@ async function main() {
     log.warn('INITIAL_ADMIN_EMAIL ist nicht gesetzt');
   }
 
+  const ctx = {
+    db,
+    config,
+    mailer: createMailer(config, log),
+    push: createPushSender(db, config),
+  };
   const app = await buildApp({
     logger: log,
     version: APP_VERSION,
-    ctx: { db, config, mailer: createMailer(config, log), push: createPushSender(db, config) },
+    ctx,
     checkDb: async () => {
       await db.execute(sql`select 1`);
     },
     staticDir: resolve(packageRoot, 'public'),
   });
 
+  let stopCleanup = () => {};
   let closing = false;
   const shutdown = async (signal: string) => {
     if (closing) return;
     closing = true;
     log.info({ signal }, 'FwZugsApp wird beendet');
+    stopCleanup();
     await app.close();
     await pool.end();
     process.exit(0);
@@ -57,6 +66,7 @@ async function main() {
 
   await app.listen({ host: config.HOST, port: config.PORT });
   app.notifier.start();
+  stopCleanup = startCleanup(ctx, app.log);
 }
 
 main().catch((err: unknown) => {

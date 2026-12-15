@@ -11,6 +11,7 @@ import {
   messages,
   ranks,
   teamPdfs,
+  todos,
   users,
 } from '../db/schema.js';
 import { accessibleChats } from '../lib/chats.js';
@@ -18,6 +19,7 @@ import { isVisible, loadEvents, personRef, seesKaderArea, sortByDate } from '../
 import { excerpt } from '../lib/excerpt.js';
 import { parse } from '../lib/http.js';
 import { eventCardDto } from '../lib/messages.js';
+import { seesAllTodos } from '../lib/todos.js';
 import { getSetting } from '../lib/settings.js';
 
 const LIMIT = 50;
@@ -51,7 +53,9 @@ export function registerSearchRoutes(app: FastifyInstance, ctx: Ctx) {
     const viewer = requireUser(req);
     const { q } = parse(z.object({ q: z.string().trim().max(100) }), req.query);
     const words = q.split(/\s+/).filter(Boolean).slice(0, 8);
-    if (q.length < 2) return { events: [], people: [], documents: [], messages: [] };
+    if (q.length < 2) {
+      return { events: [], people: [], todos: [], documents: [], messages: [] };
+    }
 
     const open = matches(joined(events.title, events.subtitle, events.location), words);
     const [eventHits, people, modules, planning] = await Promise.all([
@@ -104,9 +108,38 @@ export function registerSearchRoutes(app: FastifyInstance, ctx: Ctx) {
     return {
       events: sortByDate(visible).reverse().slice(0, LIMIT).map(eventCardDto),
       people: people.map(personRef),
+      todos: modules.todos ? await searchTodos() : [],
       documents: modules.documents ? await searchDocuments() : [],
       messages: modules.chat ? await searchMessages() : [],
     };
+
+    async function searchTodos() {
+      const hits = await db
+        .select()
+        .from(todos)
+        .where(matches(todos.text, words))
+        .orderBy(desc(todos.createdAt));
+      if (hits.length === 0) return [];
+      const ids = [...new Set(hits.map((h) => h.eventId))];
+      const found = await loadEvents(db, config.TZ, inArray(events.id, ids));
+      return hits
+        .flatMap((h) => {
+          const e = found.find((x) => x.event.id === h.eventId);
+          if (!e || !isVisible(viewer, e)) return [];
+          if (h.assigneeId !== viewer.id && !seesAllTodos(viewer, e)) return [];
+          return [
+            {
+              id: h.id,
+              text: h.text,
+              done: h.doneAt !== null,
+              dueDate: h.dueDate,
+              eventId: e.event.id,
+              eventTitle: e.event.title,
+            },
+          ];
+        })
+        .slice(0, LIMIT);
+    }
 
     /** Names and contents. Of the Kader document, the newest version with a hit (plan 7). */
     async function searchDocuments() {

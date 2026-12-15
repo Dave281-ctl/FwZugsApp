@@ -6,6 +6,7 @@ export type LiveEvent =
   | { type: 'message' | 'update'; chatId: string; messageId: string }
   | { type: 'read'; chatId: string; userId: string; seq: number }
   | { type: 'chats' }
+  | { type: 'attendance'; eventId: string }
   /** We may have missed something: load everything again. */
   | { type: 'resync' };
 

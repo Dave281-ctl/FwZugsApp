@@ -177,7 +177,7 @@
   }
 
   function live(e: LiveEvent) {
-    if (!chat) return;
+    if (!chat || e.type === 'attendance') return;
     if (e.type === 'resync' || e.type === 'chats') resync();
     else if (e.chatId !== id) {
       // Maybe a thread of this chat

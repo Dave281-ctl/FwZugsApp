@@ -97,6 +97,7 @@ export interface ListSettings {
   subtitle: boolean;
   location: boolean;
   status: boolean;
+  todos: boolean;
 }
 
 export interface Category {
@@ -163,7 +164,37 @@ export interface PlanningInfo {
   changedBy: PersonRef | null;
 }
 
+export interface Todo {
+  id: string;
+  text: string;
+  assignee: PersonRef | null;
+  dueDate: string | null;
+  done: boolean;
+  canCheck: boolean;
+}
+
+/** Own ToDo with a due date, for the event list. */
+export interface MyTodo {
+  id: string;
+  text: string;
+  dueDate: string;
+  eventId: string;
+  eventTitle: string;
+}
+
+export type Round = 'start' | 'end';
+
+export interface AttendanceList {
+  title: string;
+  people: (PersonRef & { group: Group; declined: boolean } & Record<Round, boolean>)[];
+  visitors: ({ id: string; name: string } & Record<Round, boolean>)[];
+}
+
 export interface EventDetail extends EventItem {
+  /** null: switched off. The Mannschaft only gets its own ones. */
+  todos: { canManage: boolean; list: Todo[] } | null;
+  /** This person keeps the attendance list. */
+  attendance: boolean;
   canEdit: boolean;
   participants: (PersonRef & { group: Group; status: Status; eventKader?: boolean })[];
   teamPdf: DocumentInfo | null;

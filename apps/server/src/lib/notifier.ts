@@ -23,6 +23,7 @@ import type { MessageRow } from './messages.js';
 import { absentUntil, quietUntil, readNotify, type NotifySettings } from './notifySettings.js';
 import { PushError, type PushPayload, type PushTarget } from './push.js';
 import { getSetting } from './settings.js';
+import { openTodosOf, type TodoRow } from './todos.js';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -88,16 +89,14 @@ const dayFormat = new Intl.DateTimeFormat('de-CH', {
   timeZone: 'UTC',
 });
 
+const dayText = (day: string) => dayFormat.format(new Date(`${day}T12:00:00Z`)).replace('.,', ',');
+
 /** «Morgen, 19:30 · Magazin» */
 function whenAndWhere(e: LoadedEvent['event'], today: string): string {
   let when = 'noch ohne Datum';
   if (e.date) {
     const day =
-      e.date === today
-        ? 'Heute'
-        : e.date === addDays(today, 1)
-          ? 'Morgen'
-          : dayFormat.format(new Date(`${e.date}T12:00:00Z`)).replace('.,', ',');
+      e.date === today ? 'Heute' : e.date === addDays(today, 1) ? 'Morgen' : dayText(e.date);
     when = e.startTime ? `${day}, ${e.startTime.slice(0, 5)}` : day;
   }
   return e.location ? `${when} · ${e.location}` : when;
@@ -242,6 +241,28 @@ export class Notifier {
     });
   }
 
+  /** After creating a ToDo or giving it to somebody else. */
+  async todoAssigned(actorId: string, todo: TodoRow) {
+    if (!todo.assigneeId || todo.assigneeId === actorId || todo.doneAt) return;
+    const userId = todo.assigneeId;
+    await this.guard(async () => {
+      const now = this.clock();
+      const [r] = await this.recipients([userId]);
+      if (!r || absentUntil(r.absences, todayIn(this.ctx.config.TZ, now))) return;
+      await this.enqueue(
+        this.channels(r, r.settings.types.todo).map((channel) => ({
+          userId,
+          type: 'todo' as const,
+          channel,
+          groupKey: `todo:${todo.eventId}`,
+          eventId: todo.eventId,
+          data: { todo: todo.id },
+          dueAt: new Date(now.getTime() + EVENT_DELAY),
+        })),
+      );
+    });
+  }
+
   /** Right away, regardless of quiet hours. Returns the number of devices. */
   async test(userId: string): Promise<number> {
     const [r] = await this.recipients([userId]);
@@ -274,7 +295,7 @@ export class Notifier {
     try {
       await work();
     } catch (err) {
-      this.log.error({ err }, 'Mitteilung zu einem Termin nicht vorbereitet');
+      this.log.error({ err }, 'Mitteilung nicht vorbereitet');
     }
   }
 
@@ -455,6 +476,8 @@ export class Notifier {
         };
       case 'test':
         return null;
+      case 'todo':
+        return this.todoContent(r, rows);
       default: {
         const [e] = await loadEvents(this.ctx.db, TZ, eq(events.id, last.eventId ?? ''));
         const mine = e && participantOf(e, r.user.id);
@@ -477,6 +500,24 @@ export class Notifier {
         };
       }
     }
+  }
+
+  private async todoContent(r: Recipient, rows: Row[]): Promise<Content | null> {
+    const viewer = (await loadPersons(this.ctx.db)).find((p) => p.id === r.user.id);
+    if (!viewer) return null;
+    // Still open, still assigned to this person and visible
+    const ids = new Set(rows.map((x) => x.data?.todo));
+    const open = (await openTodosOf(this.ctx, viewer)).filter((x) => ids.has(x.todo.id));
+    const first = open[0];
+    if (!first) return null;
+    const due = first.todo.dueDate;
+    const more = open.length > 1;
+    return {
+      title: more ? `${open.length} neue ToDos` : `Neues ToDo: ${first.todo.text}`,
+      body: due && !more ? `bis ${dayText(due)} · ${first.event.title}` : first.event.title,
+      url: `/termine/${first.event.id}`,
+      back: '/termine',
+    };
   }
 
   private async messageContent(r: Recipient, rows: Row[]): Promise<Content | null> {
@@ -733,6 +774,7 @@ export class Notifier {
     const undecided = upcoming.filter((e) => participantOf(e, userId)?.status === 'offen').length;
     let mentioned = 0;
     const viewer = (await loadPersons(db)).find((p) => p.id === userId);
+    const todos = viewer ? (await openTodosOf(this.ctx, viewer)).length : 0;
     if (viewer && (await getSetting(db, 'modules')).chat) {
       const open = [...(await accessibleChats(this.ctx, viewer)).keys()];
       const [row] = await db
@@ -754,6 +796,7 @@ export class Notifier {
     }
     const parts = [
       undecided > 0 ? `${undecided} ${undecided === 1 ? 'Termin' : 'Termine'} ohne Antwort` : '',
+      todos > 0 ? `${todos} ${todos === 1 ? 'ToDo' : 'ToDos'}` : '',
       mentioned > 0
         ? `${mentioned} ungelesene ${mentioned === 1 ? 'Erwähnung' : 'Erwähnungen'}`
         : '',

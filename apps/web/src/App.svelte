@@ -9,6 +9,7 @@
   import { match, navigate, route, startRouter } from './lib/router.svelte';
   import { app, loadConfig, loadMe } from './lib/state.svelte';
   import { showToast } from './lib/toast.svelte';
+  import Attendance from './pages/Attendance.svelte';
   import Absences from './pages/Absences.svelte';
   import Calendar from './pages/Calendar.svelte';
   import Chat from './pages/Chat.svelte';
@@ -100,6 +101,7 @@
   {@const personEdit = match<'id'>('/personen/:id/bearbeiten')}
   {@const eventEdit = match<'id'>('/termine/:id/bearbeiten')}
   {@const event = match<'id'>('/termine/:id')}
+  {@const attendance = match<'id'>('/termine/:id/praesenz')}
   {@const eventMedia = match<'id'>('/termine/:id/medien')}
   {@const chat = chatOn ? match<'id'>('/chats/:id') : null}
   {@const chatMessage = chatOn ? match<'id' | 'message'>('/chats/:id/nachricht/:message') : null}
@@ -115,6 +117,8 @@
       <EventEdit id={eventEdit.id} />
     {:else if event}
       <EventDetail id={event.id} />
+    {:else if attendance}
+      <Attendance id={attendance.id} />
     {:else if route.path === '/kalender'}
       <Calendar />
     {:else if eventMedia && chatOn}

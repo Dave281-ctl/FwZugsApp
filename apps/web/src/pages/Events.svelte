@@ -1,29 +1,31 @@
 <script lang="ts">
   import EventCard from '../components/EventCard.svelte';
   import Icon from '../components/Icon.svelte';
+  import TodoCard from '../components/TodoCard.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
   import { localToday } from '../lib/format';
   import { app } from '../lib/state.svelte';
-  import type { EventItem } from '../lib/types';
+  import type { EventItem, MyTodo } from '../lib/types';
 
   let past = $state(false);
   let today = $state(localToday());
   let events = $state<EventItem[]>([]);
+  let todos = $state<MyTodo[]>([]);
   let loaded = $state(false);
   let error = $state('');
 
   const show = $derived(app.me!.settings.list);
-  const startsToday = (e: EventItem) => e.date !== null && e.date <= today;
 
   async function load(showPast: boolean) {
     try {
-      const res = await api.get<{ today: string; events: EventItem[] }>(
+      const res = await api.get<{ today: string; events: EventItem[]; todos: MyTodo[] }>(
         `/api/events/mine?past=${showPast ? 1 : 0}`,
       );
       if (showPast !== past) return;
       today = res.today;
       events = res.events;
+      todos = show.todos ? res.todos : [];
       error = '';
     } catch (err) {
       error = errorMessage(err);
@@ -44,17 +46,31 @@
   function toggle() {
     loaded = false;
     events = [];
+    todos = [];
     past = !past;
   }
 
-  /** Heading above the first card of each part of the list. */
-  function heading(i: number): string | null {
-    if (past) return null;
-    const part = (e: EventItem) =>
-      startsToday(e) ? 'Heute' : e.date === null ? 'Noch ohne Datum' : 'Demnächst';
-    const current = part(events[i]!);
-    return i === 0 || part(events[i - 1]!) !== current ? current : null;
-  }
+  type Entry = { event: number; date: string | null } | { todo: MyTodo; date: string };
+
+  /** Order of plan 5.2. Events are addressed by index, because the cards change them. */
+  const parts = $derived.by(() => {
+    const entries = events.map((e, i): Entry => ({ event: i, date: e.date }));
+    if (past) return [{ title: null, entries }];
+    const due = todos.map((todo): Entry => ({ todo, date: todo.dueDate }));
+    const current = (x: Entry) => x.date !== null && x.date <= today;
+    const later = (x: Entry) => x.date !== null && x.date > today;
+    return [
+      { title: 'Heute', entries: [...entries.filter(current), ...due.filter(current)] },
+      { title: 'Noch ohne Datum', entries: entries.filter((x) => x.date === null) },
+      {
+        title: 'Demnächst',
+        // The sort is stable: on the same day events come first
+        entries: [...entries.filter(later), ...due.filter(later)].sort((a, b) =>
+          a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : 0,
+        ),
+      },
+    ].filter((p) => p.entries.length > 0);
+  });
 </script>
 
 <div class="page">
@@ -69,17 +85,22 @@
 
   {#if error}
     <p class="empty error-text">{error}</p>
-  {:else if loaded && events.length === 0}
+  {:else if loaded && events.length + todos.length === 0}
     <p class="empty">
       {past
         ? 'Es gibt keine früheren Termine.'
         : 'Du hast keine anstehenden Termine. Alle Termine findest du im Kalender.'}
     </p>
   {:else}
-    {#each events as e, i (e.id)}
-      {@const title = heading(i)}
-      {#if title}<h2 class="section-title">{title}</h2>{/if}
-      <EventCard bind:event={events[i]!} {today} {show} swipe />
+    {#each parts as part (part.title)}
+      {#if part.title}<h2 class="section-title">{part.title}</h2>{/if}
+      {#each part.entries as x ('todo' in x ? x.todo.id : events[x.event]?.id)}
+        {#if 'todo' in x}
+          <TodoCard todo={x.todo} {today} />
+        {:else if events[x.event]}
+          <EventCard bind:event={events[x.event]!} {today} {show} swipe />
+        {/if}
+      {/each}
     {/each}
   {/if}
 </div>

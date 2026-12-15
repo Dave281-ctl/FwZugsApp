@@ -2,6 +2,7 @@
   import Icon from '../components/Icon.svelte';
   import SwitchRow from '../components/SwitchRow.svelte';
   import TopBar from '../components/TopBar.svelte';
+  import { app } from '../lib/state.svelte';
   import { api, errorMessage } from '../lib/api';
   import { showToast } from '../lib/toast.svelte';
 
@@ -96,12 +97,12 @@
       </p>
     </div>
     <div class="card below">
-      <SwitchRow
-        label="Meine ToDos"
-        hint="Wirkt, sobald es ToDos in der App gibt"
-        bind:checked={ical.todos}
-        onchange={save}
-      />
+      {#if app.config?.modules.todos}<SwitchRow
+          label="Meine ToDos"
+          hint="Am Tag, an dem sie fällig sind"
+          bind:checked={ical.todos}
+          onchange={save}
+        />{/if}
     </div>
 
     <h2 class="section-title">Dein Link</h2>

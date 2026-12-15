@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { app } from '../lib/state.svelte';
   import type { ListSettings } from '../lib/types';
   import SwitchRow from './SwitchRow.svelte';
 
@@ -15,4 +16,12 @@
     bind:checked={list.status}
     {onchange}
   />
+  {#if app.config?.modules.todos}
+    <SwitchRow
+      label="Meine ToDos"
+      hint="Solche mit Fälligkeitsdatum"
+      bind:checked={list.todos}
+      {onchange}
+    />
+  {/if}
 </div>

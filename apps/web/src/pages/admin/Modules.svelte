@@ -31,8 +31,8 @@
   const labels: [keyof Modules, string, string][] = [
     ['chat', 'Chat', 'Zug-Chat, Kader-Chat, Gruppen und Threads'],
     ['documents', 'Dokumente in Terminen', 'Kader-Dokument und Mannschafts-PDF'],
-    ['attendance', 'Präsenzliste', ''],
-    ['todos', 'ToDos', ''],
+    ['attendance', 'Präsenzliste', 'Abhaken, wer an der Übung ist'],
+    ['todos', 'ToDos', 'Aufgaben zu Terminen verteilen'],
   ];
 
   async function saveModules() {

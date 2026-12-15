@@ -21,7 +21,7 @@ export async function loadChats() {
 export function watchChats(): () => void {
   loadChats().catch(() => {});
   const stop = onLive((e) => {
-    if (e.type === 'read' && e.userId !== app.me?.id) return;
+    if (e.type === 'attendance' || (e.type === 'read' && e.userId !== app.me?.id)) return;
     clearTimeout(timer);
     timer = setTimeout(() => loadChats().catch(() => {}), 150);
   });

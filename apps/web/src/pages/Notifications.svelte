@@ -31,11 +31,12 @@
       showToast(devices > 0 ? 'Test ist unterwegs' : 'Auf keinem Gerät ist Push eingeschaltet.');
     });
 
-  const EVENTS: ['invite' | 'changed' | 'reminder', string][] = [
+  const EVENTS = $derived<['invite' | 'changed' | 'reminder' | 'todo', string][]>([
     ['invite', 'Neue Termine'],
     ['changed', 'Geändert oder abgesagt'],
     ['reminder', 'Erinnerungen'],
-  ];
+    ...(app.config?.modules.todos ? [['todo', 'Neue ToDos für mich'] as ['todo', string]] : []),
+  ]);
   const SCOPES: [MessageScope, string][] = [
     ['all', 'Alle'],
     ['mentions', 'An mich'],

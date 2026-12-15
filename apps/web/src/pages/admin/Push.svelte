@@ -41,6 +41,7 @@
     cancelled: 'Termin abgesagt',
     message: 'Nachricht',
     reminder: 'Erinnerung',
+    todo: 'ToDo',
     summary: 'Zusammenfassung',
     test: 'Test',
   };

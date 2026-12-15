@@ -1,5 +1,5 @@
 import { asc, eq, inArray, type SQL } from 'drizzle-orm';
-import { can, type AuthUser } from '../auth/session.js';
+import { can, type AuthUser, type Viewer } from '../auth/session.js';
 import type { Ctx } from '../context.js';
 import type { Db } from '../db/client.js';
 import {
@@ -115,7 +115,7 @@ export function participantOf(e: LoadedEvent, userId: string): Participant | und
 }
 
 /** Kader areas: permission, or Termin-Kader of this event (plan 3.1). */
-export function seesKaderArea(viewer: AuthUser, e: LoadedEvent): boolean {
+export function seesKaderArea(viewer: Viewer, e: LoadedEvent): boolean {
   return can(viewer, 'events.kaderArea') || (participantOf(e, viewer.id)?.eventKader ?? false);
 }
 
@@ -123,7 +123,7 @@ export function seesKaderArea(viewer: AuthUser, e: LoadedEvent): boolean {
  * Kader sees all events. Others see events they take part in, created themselves,
  * or to which the whole Mannschaft is invited. Pure Kader events stay hidden.
  */
-export function isVisible(viewer: AuthUser, e: LoadedEvent): boolean {
+export function isVisible(viewer: Viewer, e: LoadedEvent): boolean {
   return (
     can(viewer, 'events.kaderArea') ||
     e.event.createdBy === viewer.id ||

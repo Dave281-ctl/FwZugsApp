@@ -35,6 +35,7 @@ export const listSettingsSchema = z.object({
   subtitle: z.boolean().default(true),
   location: z.boolean().default(false),
   status: z.boolean().default(true),
+  todos: z.boolean().default(true),
 });
 
 export const userDefaultsSchema = z.object({

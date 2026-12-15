@@ -26,10 +26,16 @@ function fold(line: string): string {
 const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
 const compact = (day: string) => day.replaceAll('-', '');
 
+interface CalendarTodo {
+  todo: { id: string; text: string; dueDate: string | null; updatedAt: Date };
+  event: { id: string; title: string };
+}
+
 export function buildCalendar(
   name: string,
   list: { event: EventRow; category: CategoryRow }[],
   { timeZone, baseUrl }: { timeZone: string; baseUrl: string },
+  todos: CalendarTodo[] = [],
 ): string {
   const lines = [
     'BEGIN:VCALENDAR',
@@ -63,6 +69,23 @@ export function buildCalendar(
     const link = `${baseUrl}/termine/${e.id}`;
     lines.push(`DESCRIPTION:${escape([e.subtitle, link].filter(Boolean).join('\n'))}`);
     lines.push(`URL:${link}`, 'END:VEVENT');
+  }
+  // As whole days: many calendar apps do not show VTODO (plan 5.4)
+  for (const { todo, event } of todos) {
+    if (!todo.dueDate) continue;
+    const link = `${baseUrl}/termine/${event.id}`;
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:todo-${todo.id}@fwzugsapp`,
+      `DTSTAMP:${stamp(todo.updatedAt)}`,
+      `DTSTART;VALUE=DATE:${compact(todo.dueDate)}`,
+      `DTEND;VALUE=DATE:${compact(addDays(todo.dueDate, 1))}`,
+      `SUMMARY:${escape(`ToDo: ${todo.text}`)}`,
+      'TRANSP:TRANSPARENT',
+      `DESCRIPTION:${escape(`${event.title}\n${link}`)}`,
+      `URL:${link}`,
+      'END:VEVENT',
+    );
   }
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
