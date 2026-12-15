@@ -1,0 +1,119 @@
+# FwZugsApp – Docker Compose for Synology Container Manager (template)
+#
+# Before the first start:
+#   1. Copy this folder to the NAS, e.g. /volume1/docker/fwzugsapp
+#   2. Copy .env.example to .env and fill in every value
+#   3. Create the folders: data/postgres, data/uploads, backups
+#   4. Synology reverse proxy: https://<your-domain> -> http://localhost:${APP_PORT}
+#      (enable WebSocket headers in the reverse proxy rule)
+#
+# Security: the app is only bound to 127.0.0.1, so it can be reached only
+# through the reverse proxy. Postgres and the socket proxy have no ports.
+
+name: fwzugsapp
+
+services:
+  app:
+    image: ghcr.io/dave281-ctl/fwzugsapp:${APP_VERSION:?APP_VERSION missing in .env}
+    container_name: fwzugsapp-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      UPLOAD_DIR: /data/uploads
+      BACKUP_DIR: /backups
+    ports:
+      - "127.0.0.1:${APP_PORT:-8480}:3000"
+    volumes:
+      - ./data/uploads:/data/uploads
+      - ./backups:/backups
+    user: "${PUID:-1026}:${PGID:-100}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 768m
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "dist/healthcheck.js"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    networks:
+      - web
+      - backend
+
+  db:
+    image: postgres:16-alpine
+    container_name: fwzugsapp-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: ${TZ:-Europe/Zurich}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+  # Nightly auto-update (03:00, rule is set in the admin area)
+  updater:
+    image: ghcr.io/dave281-ctl/fwzugsapp-updater:${UPDATER_VERSION:-latest}
+    container_name: fwzugsapp-updater
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Zurich}
+      DOCKER_HOST: tcp://socket-proxy:2375
+      APP_INTERNAL_URL: http://app:3000
+      UPDATER_TOKEN: ${UPDATER_TOKEN}
+      UPDATE_CRON: ${UPDATE_CRON:-0 3 * * *}
+      COMPOSE_PROJECT_DIR: /stack
+    volumes:
+      - ./:/stack   # needs docker-compose.yml + .env (sets APP_VERSION)
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - socket-proxy
+    networks:
+      - web       # GHCR access + app
+      - dockerapi
+
+  # Only allows the Docker API calls the updater really needs
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3
+    container_name: fwzugsapp-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      INFO: 1
+      POST: 1
+      DELETE: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - dockerapi
+
+networks:
+  web: {}
+  backend:
+    internal: true
+  dockerapi:
+    internal: true
