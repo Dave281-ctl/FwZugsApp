@@ -12,6 +12,9 @@ import { ensureFixedChats } from '../db/fixedChats.js';
 import { runMigrations } from '../db/migrate.js';
 import { groupPermissions, ranks, users, type Group } from '../db/schema.js';
 import type { MailMessage } from '../lib/mailer.js';
+import type { PushError, PushPayload, PushSender } from '../lib/push.js';
+
+export type SentPush = PushPayload & { endpoint: string };
 
 // Integration tests need a real Postgres, e.g. from compose.dev.yml:
 // TEST_DATABASE_URL=postgres://fwzug:fwzug@127.0.0.1:5432/fwzug_test
@@ -44,16 +47,27 @@ export async function createTestContext({ rateLimit = false } = {}) {
     UPLOAD_DIR: mkdtempSync(resolve(tmpdir(), 'fwzug-uploads-')),
   });
   const mails: MailMessage[] = [];
+  const pushes: SentPush[] = [];
+  /** Replace to simulate a failing push service. */
+  const pushResult: { error: PushError | null } = { error: null };
+  const pushSender: PushSender = {
+    async send(target, payload) {
+      if (pushResult.error) throw pushResult.error;
+      pushes.push({ endpoint: target.endpoint, ...(JSON.parse(payload) as PushPayload) });
+    },
+  };
   const app = await buildApp({
     logger: pino({ level: 'silent' }),
     version: 'test',
-    ctx: { db, config, mailer: { send: async (m) => void mails.push(m) } },
+    ctx: { db, config, mailer: { send: async (m) => void mails.push(m) }, push: pushSender },
     checkDb: async () => {},
     disableRateLimit: !rateLimit,
   });
 
   async function reset() {
     mails.length = 0;
+    pushes.length = 0;
+    pushResult.error = null;
     await db.execute(
       sql`truncate users, sessions, login_codes, invitations, user_permissions, user_settings, settings, audit_log, user_custom_fields, events, chats cascade`,
     );
@@ -137,6 +151,8 @@ export async function createTestContext({ rateLimit = false } = {}) {
     pool,
     config,
     mails,
+    pushes,
+    pushResult,
     reset,
     rank,
     allRanks,

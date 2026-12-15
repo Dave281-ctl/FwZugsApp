@@ -24,7 +24,7 @@ import {
   setSetting,
   userDefaultsSchema,
 } from '../lib/settings.js';
-import { deviceDto } from './me.js';
+import { deviceDto, pushSessions } from './me.js';
 
 const idParam = z.object({ id: z.uuid() });
 const permissionList = z
@@ -258,8 +258,9 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: Ctx) {
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
       .orderBy(asc(users.sortOrder), desc(sessions.lastUsedAt));
+    const push = await pushSessions(db);
     return rows.map((r) => ({
-      ...deviceDto(r.session, admin.sessionId),
+      ...deviceDto(r.session, push, admin.sessionId),
       user: { id: r.userId, firstName: r.firstName, lastName: r.lastName, email: r.email },
     }));
   });
@@ -272,7 +273,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: Ctx) {
     return { ok: true };
   });
 
-  /** «Löschen»: session (and later its push subscription) are removed. */
+  /** «Löschen»: session and, with it, its push subscription are removed. */
   app.delete('/api/admin/devices/:id', async (req) => {
     requireAdmin(req);
     const { id } = parse(idParam, req.params);

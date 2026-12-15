@@ -9,6 +9,16 @@ export function todayIn(timeZone: string, now = new Date()): string {
   }).format(now);
 }
 
+/** 'HH:MM' on the clock of a time zone. */
+export function timeIn(timeZone: string, now = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
+}
+
 export function addDays(day: string, days: number): string {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);

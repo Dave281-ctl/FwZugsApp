@@ -30,6 +30,7 @@ Installierbare WebApp (PWA) für einen Feuerwehrzug: Termine, Chat, Dokumente un
 
 5. Im Container Manager ein Projekt mit `docker-compose.yml` erstellen.
 6. Im Synology Reverse Proxy `https://<deine-domain>` auf `http://localhost:<APP_PORT>` weiterleiten und WebSocket aktivieren.
+   Push-Mitteilungen brauchen diese https-Adresse als `PUBLIC_URL` und vom NAS aus Zugriff ins Internet (Push-Dienste von Google, Apple, Mozilla und Microsoft).
 7. Mit der Adresse aus `INITIAL_ADMIN_EMAIL` anmelden.
 
 Eine ausführliche Anleitung folgt.

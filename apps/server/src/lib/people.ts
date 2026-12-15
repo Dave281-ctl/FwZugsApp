@@ -1,8 +1,8 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { AuthUser } from '../auth/session.js';
 import { can } from '../auth/session.js';
 import type { Db } from '../db/client.js';
-import { ranks, users, userSettings } from '../db/schema.js';
+import { pushSubscriptions, ranks, sessions, users, userSettings } from '../db/schema.js';
 import { getSetting } from './settings.js';
 
 type UserRow = typeof users.$inferSelect;
@@ -78,6 +78,23 @@ export async function listPeople(db: Db) {
     .orderBy(asc(users.sortOrder), asc(users.lastName), asc(users.firstName));
 }
 
+const HINT_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Plan 9.7: about once a month, people without push get a friendly reminder. */
+async function pushState(db: Db, userId: string, hintAt: Date | null) {
+  const [row] = await db
+    .select({ id: pushSubscriptions.id })
+    .from(pushSubscriptions)
+    .innerJoin(sessions, eq(sessions.id, pushSubscriptions.sessionId))
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)))
+    .limit(1);
+  const hasPush = row !== undefined;
+  return {
+    hasPush,
+    pushHint: !hasPush && (!hintAt || Date.now() - hintAt.getTime() > HINT_EVERY_MS),
+  };
+}
+
 export async function meDto(db: Db, auth: AuthUser) {
   const person = await findPerson(db, auth.id);
   if (!person) return null;
@@ -93,5 +110,7 @@ export async function meDto(db: Db, auth: AuthUser) {
       theme: userSetting?.theme ?? defaults.theme,
       list: { ...defaults.list, ...userSetting?.list },
     },
+    onboarded: Boolean(userSetting?.onboardedAt),
+    ...(await pushState(db, auth.id, userSetting?.pushHintAt ?? null)),
   };
 }

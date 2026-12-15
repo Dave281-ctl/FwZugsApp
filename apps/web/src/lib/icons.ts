@@ -47,6 +47,9 @@ export const ICONS = {
   poll: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
   reply: '<path d="m9 6-5 5 5 5M4 11h9a7 7 0 0 1 7 7"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/>',
+  bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',
+  moon: '<path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5v.1"/>',
   upload: '<path d="M12 20V9M7 13l5-5 5 5M5 4h14"/>',
   download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   smile:

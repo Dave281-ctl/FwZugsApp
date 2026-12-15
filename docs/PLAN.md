@@ -32,7 +32,7 @@ Leitsätze:
 | Backend | Node.js 22 + TypeScript + Fastify | Ein Prozess für REST, WebSocket (Live-Chat) und Hintergrundjobs |
 | Datenbank | PostgreSQL 16 | Volltextsuche (deutsch, `unaccent`, `pg_trgm`) direkt in der DB, ohne Elasticsearch, was den J3455 schont |
 | Migrationen/ORM | Drizzle ORM + SQL-Migrationen | Migrationen laufen beim Start automatisch |
-| Jobs | pg-boss (Warteschlange in Postgres) | Erinnerungen, verzögerte Pushs, Aufräumjobs, Backups; kein Redis nötig |
+| Jobs | eigene Warteschlange in Postgres (Tabelle `notifications`) | Erinnerungen und verzögerte Pushs; sie ist zugleich das Protokoll fürs Push-Monitoring. Kein pg-boss und kein Redis nötig |
 | Push | Web Push (VAPID), Schlüssel werden beim ersten Start erzeugt | Funktioniert auf Android und auf iOS ab 16.4 (nur als installierte WebApp) |
 | Mail | Nodemailer (SMTP) | |
 | Bilder | sharp | Erzeugt Vorschaubilder. Das Original bleibt byte-genau inkl. EXIF/GPS erhalten. |
@@ -345,14 +345,21 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 ### 9.1 Kanäle
 
 - Push und/oder Mail, pro Ereignistyp einstellbar: neue Einladung, Termin geändert, Chatnachricht (alle / nur Erwähnungen / aus), ToDo zugewiesen, Erinnerung.
+- **Standard:** Push ist für alles eingeschaltet. Mails kommen bei neuen, geänderten und abgesagten Terminen, nicht bei Erinnerungen und Nachrichten. Die Einstellung für ToDos erscheint mit M6.
+- **Nachrichten:** Der Push geht nach wenigen Sekunden raus, aber nur wenn die Nachricht noch ungelesen ist. Mehrere Nachrichten im gleichen Chat werden zu einer Mitteilung. Mails kommen erst nach 10 Minuten ungelesen und enthalten den Text der Nachricht nicht. «Nur Erwähnungen» umfasst auch Einzelchats.
+- **Termine:** Mitteilungen gehen nach 1 Minute raus, damit schnelle Korrekturen zusammengefasst werden. Als «geändert» zählen nur Datum, Zeit und Ort. Ändern Datum oder Zeit, erfahren es auch Abgemeldete; bei einem neuen Ort oder einer Absage nur die anderen. Zu vergangenen Terminen kommt nichts.
+- Push gehört zum angemeldeten Gerät. Wer sich abmeldet, bekommt dort keinen Push mehr.
 
 ### 9.2 Erinnerungen
 
-- Die Person wählt «am Vortag um [Zeit]», «[X] Stunden vorher» oder beides.
+- Die Person wählt «am Vortag um [Zeit]», «[X] Stunden vorher» oder beides. Standard ist am Vortag um 19:00.
+- An offizielle Termine werden alle erinnert, die nicht abgemeldet sind, an inoffizielle nur, wer zugesagt hat.
+- Wurde der Termin erst nach dem Erinnerungszeitpunkt erstellt, entfällt die Erinnerung. Das gilt auch, wenn die App zu diesem Zeitpunkt mehr als 3 Stunden nicht lief.
 
 ### 9.3 Nachtruhe
 
-- Nachrichten sind sofort in der App sichtbar. Die Push-Mitteilung wird bis zum Ende der Nachtruhe zurückgehalten.
+- Nachrichten sind sofort in der App sichtbar. Die Push-Mitteilung wird bis zum Ende der Nachtruhe zurückgehalten, Mails ebenso.
+- Standard ist 22:00 bis 06:00.
 - Wurde die Nachricht bis dahin schon gelesen, entfällt der Push.
 
 ### 9.4 Ferien
@@ -362,12 +369,14 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
   - offene Teilnahmeentscheide;
   - eigene offene ToDos;
   - ungelesene @Erwähnungen.
+- Sie kommt am Tag nach den Ferien um 08:00, nur wenn etwas offen ist: als Push, ohne Push-Gerät als Mail. Offene ToDos kommen mit M6 dazu.
 - Termine bleiben offen und werden nicht automatisch abgesagt.
 
 ### 9.5 Hinweis an den Absender
 
 - Ist ein Empfänger in der Nachtruhe oder in den Ferien, öffnet sich von unten ein Hinweisfenster, z.B. «🌙 Max erhält die Mitteilung um 06:30 · 🏖 Lisa ist bis 3.4. abwesend».
-- Das Fenster schliesst sich nach ein paar Sekunden von selbst und lässt sich wegwischen.
+- Das Fenster schliesst sich nach ein paar Sekunden von selbst und lässt sich wegwischen. Es erscheint pro Chat höchstens alle 30 Minuten.
+- Wer gar keine Mitteilung bekäme (kein Push-Gerät, Mail aus), steht bei der Nachtruhe nicht im Hinweis.
 
 ### 9.6 Push-Monitoring (Admin)
 
@@ -377,10 +386,11 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
   - **fehlgeschlagen**, mit Fehlergrund.
 - Der Admin sieht eine Liste, wer Push auf welchen Geräten aktiv hat, und kann einer Person einen Test-Push senden.
 - Abgelaufene Push-Abos werden automatisch entfernt.
+- Inhalte von Mitteilungen sind im Monitoring nicht sichtbar, nur Person, Art, Gerät und Status.
 
 ### 9.7 Push-Erinnerung
 
-- Wer keinen Push aktiv hat, bekommt etwa einmal im Monat ein freundliches Slide-up mit einer Anleitung zum Aktivieren.
+- Wer keinen Push aktiv hat, bekommt etwa einmal im Monat ein freundliches Slide-up mit einer Anleitung zum Aktivieren. In der installierten App erscheint es zusätzlich beim ersten Start.
 
 ## 10. Benutzer und Einstellungen
 
@@ -455,7 +465,7 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 7. **Installieren:** Die Anleitung passt sich dem erkannten Gerät an:
    - iOS: Safari → Teilen → «Zum Home-Bildschirm»
    - Android: Menü → «App installieren»
-8. **Push aktivieren:** nur in der installierten App.
+8. **Push aktivieren:** auf dem Natel nur in der installierten App, am Computer auch im Browser. Auf dem iPhone muss man sich in der installierten App nochmals anmelden.
 
 Durchblättern lässt sich das Onboarding mit Wischen oder Tippen. Unter «Ich → Hilfe» kann man es jederzeit wiederholen.
 

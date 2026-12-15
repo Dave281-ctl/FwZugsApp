@@ -64,6 +64,13 @@
       "when": 1797340554472,
       "tag": "0008_m4_vorbelegung",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797341866840,
+      "tag": "0009_m5_mitteilungen",
+      "breakpoints": true
     }
   ]
 }

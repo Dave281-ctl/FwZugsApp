@@ -66,6 +66,13 @@ jobs:
           build-args: APP_VERSION=0.0.0-ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Image startet
+        # The tests run the TypeScript sources; only this starts the built server
+        run: |
+          docker network create smoke
+          docker run -d --name db --network smoke -e POSTGRES_USER=fwzug -e POSTGRES_PASSWORD=fwzug -e POSTGRES_DB=fwzug postgres:16-alpine
+          docker run -d --name app --network smoke --restart on-failure:10 -p 3000:3000 -e DATABASE_URL=postgres://fwzug:fwzug@db:5432/fwzug -e APP_SECRET=ci-only-0123456789abcdef0123456789abcdef -e PUBLIC_URL=https://fwzug.example.ch fwzugsapp:ci
+          curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:3000/api/health || { docker logs app; exit 1; }
       - name: Trivy-Scan
         # Pinned to a commit: action tags have been hijacked before
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

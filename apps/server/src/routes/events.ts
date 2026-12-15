@@ -26,6 +26,7 @@ import {
   teamPdfOf,
 } from '../lib/documents.js';
 import { filesOfEvent, removeFiles } from '../lib/files.js';
+import type { Notifier } from '../lib/notifier.js';
 import { HttpError, optionalText, parse, requiredText } from '../lib/http.js';
 
 const idParam = z.object({ id: z.uuid() });
@@ -69,7 +70,7 @@ const eventBody = z
 
 type EventBody = z.infer<typeof eventBody>;
 
-export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
+export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: Notifier) {
   const { db, config } = ctx;
   const today = () => todayIn(config.TZ);
 
@@ -179,6 +180,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
       if (people.length > 0) await tx.insert(eventParticipants).values(people);
       return row.id;
     });
+    await notifier.eventSaved(viewer.id, id, null);
     return { id };
   });
 
@@ -211,6 +213,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
           });
       }
     });
+    await notifier.eventSaved(viewer.id, id, e);
     return { ok: true };
   });
 
@@ -224,6 +227,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
     const files = await filesOfEvent(db, id);
     const documents = await documentFilesOf(db, id);
     await db.delete(events).where(eq(events.id, id));
+    await notifier.eventDeleted(viewer.id, e);
     await removeFiles(config, files);
     await removeDocuments(config, documents);
     await audit(ctx, req, {

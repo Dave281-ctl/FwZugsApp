@@ -18,6 +18,7 @@ import { isVisible, loadEvents } from '../lib/events.js';
 import { removeFiles } from '../lib/files.js';
 import { HttpError, parse, requiredText } from '../lib/http.js';
 import type { Live } from '../lib/live.js';
+import type { Notifier } from '../lib/notifier.js';
 import { messageById, messageDtos, type MessageRow } from '../lib/messages.js';
 
 const PAGE = 40;
@@ -56,7 +57,12 @@ const newMessage = z
     }
   });
 
-export function registerMessageRoutes(app: FastifyInstance, ctx: Ctx, live: Live) {
+export function registerMessageRoutes(
+  app: FastifyInstance,
+  ctx: Ctx,
+  live: Live,
+  notifier: Notifier,
+) {
   const { db, config } = ctx;
 
   const readable = (a: ChatAccess) => eq(messages.chatId, a.chat.id);
@@ -179,8 +185,9 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: Ctx, live: Live
       return m;
     });
     await live.toChat(id, { type: 'message', chatId: id, messageId: row.id });
+    const held = await notifier.message(a.chat, row);
     const [dto] = await messageDtos(ctx, viewer, [row]);
-    return dto;
+    return { ...dto, held };
   });
 
   /** The message, if the person may see it. */

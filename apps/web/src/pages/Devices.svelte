@@ -34,7 +34,9 @@
         <span class="grow">
           <span class="title">{d.label}{d.current ? ' (dieses Gerät)' : ''}</span>
           <span class="sub">
-            {d.revoked ? 'abgemeldet' : `zuletzt ${formatDateTime(d.lastUsedAt)}`}
+            {d.revoked
+              ? 'abgemeldet'
+              : `${d.push ? 'Push ein · ' : ''}zuletzt ${formatDateTime(d.lastUsedAt)}`}
           </span>
         </span>
         {#if !d.revoked}

@@ -44,6 +44,11 @@ export interface Person {
 export interface Me extends Person {
   permissions: string[];
   settings: { theme: Theme; list: ListSettings };
+  onboarded: boolean;
+  /** On any device. */
+  hasPush: boolean;
+  /** Time for the monthly reminder (plan 9.7). */
+  pushHint: boolean;
 }
 
 export interface Branding {
@@ -74,6 +79,7 @@ export interface Device {
   expiresAt: string;
   revoked: boolean;
   current: boolean;
+  push: boolean;
 }
 
 export interface Invitation {
@@ -303,6 +309,38 @@ export interface Message {
     options: { text: string; voters: PersonRef[] }[];
   } | null;
   event: EventCardInfo | null;
+  /** Only in the answer to sending. */
+  held?: Held;
+}
+
+/** Who gets the notification later (plan 9.5). */
+export interface Held {
+  quiet: { at: string; people: PersonRef[] }[];
+  absent: { until: string; person: PersonRef }[];
+}
+
+export type MessageScope = 'all' | 'mentions' | 'off';
+interface Channels {
+  push: boolean;
+  mail: boolean;
+}
+
+export interface NotifySettings {
+  types: {
+    invite: Channels;
+    changed: Channels;
+    reminder: Channels;
+    todo: Channels;
+    message: { push: MessageScope; mail: MessageScope };
+  };
+  reminders: { dayBefore: string | null; hoursBefore: number | null };
+  quiet: { enabled: boolean; from: string; until: string };
+}
+
+export interface Absence {
+  id: string;
+  fromDay: string;
+  toDay: string;
 }
 
 export interface EventThread {

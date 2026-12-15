@@ -18,6 +18,7 @@ function make(overrides: Partial<AppOptions> = {}) {
       db: {} as Db,
       config: loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 's'.repeat(32) }),
       mailer: { send: async () => {} },
+      push: { send: async () => {} },
     },
     checkDb: async () => {},
     ...overrides,

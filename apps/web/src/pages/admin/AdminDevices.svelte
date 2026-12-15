@@ -43,7 +43,9 @@
         <span class="grow">
           <span class="title">{displayName(d.user)}</span>
           <span class="sub">
-            {d.label} · {d.revoked ? 'abgemeldet' : `zuletzt ${formatDateTime(d.lastUsedAt)}`}
+            {d.label} · {d.revoked
+              ? 'abgemeldet'
+              : `${d.push ? 'Push ein · ' : ''}zuletzt ${formatDateTime(d.lastUsedAt)}`}
           </span>
         </span>
         {#if !d.revoked && !d.current}
@@ -62,5 +64,10 @@
 <style>
   .revoked {
     opacity: 0.55;
+  }
+
+  /* Two buttons leave little room: wrap instead of cutting off */
+  .sub {
+    white-space: normal;
   }
 </style>
