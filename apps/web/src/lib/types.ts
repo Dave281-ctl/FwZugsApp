@@ -261,7 +261,6 @@ export interface Message {
     kind: 'text' | 'event' | 'poll';
     files: number;
     deleted: boolean;
-    hidden: boolean;
   } | null;
   poll: {
     multiple: boolean;

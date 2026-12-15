@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser, type AuthUser } from '../auth/session.js';
@@ -59,8 +59,7 @@ const newMessage = z
 export function registerMessageRoutes(app: FastifyInstance, ctx: Ctx, live: Live) {
   const { db, config } = ctx;
 
-  const readable = (a: ChatAccess) =>
-    and(eq(messages.chatId, a.chat.id), a.since ? gte(messages.createdAt, a.since) : undefined);
+  const readable = (a: ChatAccess) => eq(messages.chatId, a.chat.id);
 
   app.get('/api/chats/:id/messages', async (req) => {
     const viewer = requireUser(req);
@@ -108,7 +107,7 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: Ctx, live: Live
 
     const rows = [...before.slice(0, PAGE).reverse(), ...after.slice(0, PAGE)];
     return {
-      messages: await messageDtos(ctx, viewer, rows, a.since),
+      messages: await messageDtos(ctx, viewer, rows),
       hasBefore: before.length > PAGE,
       hasAfter: after.length > PAGE,
     };
@@ -180,7 +179,7 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: Ctx, live: Live
       return m;
     });
     await live.toChat(id, { type: 'message', chatId: id, messageId: row.id });
-    const [dto] = await messageDtos(ctx, viewer, [row], a.since);
+    const [dto] = await messageDtos(ctx, viewer, [row]);
     return dto;
   });
 
@@ -190,9 +189,6 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: Ctx, live: Live
     const row = await messageById(ctx, id);
     if (!row) throw new HttpError(404, 'Nachricht nicht gefunden');
     const access = await requireChat(ctx, viewer, row.chatId);
-    if (access.since && row.createdAt < access.since) {
-      throw new HttpError(404, 'Nachricht nicht gefunden');
-    }
     return { row, access };
   }
 
@@ -207,8 +203,8 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: Ctx, live: Live
 
   app.get('/api/messages/:id', async (req) => {
     const viewer = requireUser(req);
-    const { row, access } = await find(viewer, parse(idParam, req.params).id);
-    const [dto] = await messageDtos(ctx, viewer, [row], access.since);
+    const { row } = await find(viewer, parse(idParam, req.params).id);
+    const [dto] = await messageDtos(ctx, viewer, [row]);
     return dto;
   });
 

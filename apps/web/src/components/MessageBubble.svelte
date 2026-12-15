@@ -125,7 +125,7 @@
         <span class="text">Nachricht gelöscht</span>
       {:else}
         {#if m.replyTo}
-          <button class="quote" disabled={m.replyTo.hidden} onclick={onquote}>
+          <button class="quote" onclick={onquote}>
             <span class="quote-name">
               {m.replyTo.author
                 ? m.replyTo.author.id === app.me?.id
@@ -134,7 +134,7 @@
                 : 'Zitat'}
             </span>
             <span class="quote-text">
-              {m.replyTo.hidden ? 'Ältere Nachricht' : describe(m.replyTo)}
+              {describe(m.replyTo)}
             </span>
           </button>
         {/if}

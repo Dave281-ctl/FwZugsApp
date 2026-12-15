@@ -68,9 +68,8 @@ export function registerAttachmentRoutes(app: FastifyInstance, ctx: Ctx) {
       .where(eq(attachments.id, id));
     if (!row) throw notFound();
     const { a, sentAt } = row;
-    const access = await requireChat(ctx, viewer, a.chatId);
+    await requireChat(ctx, viewer, a.chatId);
     if (sentAt === null && a.uploadedBy !== viewer.id) throw notFound();
-    if (sentAt && access.since && sentAt < access.since) throw notFound();
     if (variant !== 'original' && !a.isImage) throw notFound();
 
     // The path is built from the stored name, never from the request
@@ -96,7 +95,6 @@ export function registerAttachmentRoutes(app: FastifyInstance, ctx: Ctx) {
 
   async function media(chats: ChatAccess[]) {
     if (chats.length === 0) return [];
-    const since = new Map(chats.map((c) => [c.chat.id, c.since]));
     const rows = await db
       .select({
         a: attachments,
@@ -108,21 +106,24 @@ export function registerAttachmentRoutes(app: FastifyInstance, ctx: Ctx) {
       .from(attachments)
       .innerJoin(messages, eq(messages.id, attachments.messageId))
       .leftJoin(users, eq(users.id, messages.authorId))
-      .where(and(inArray(attachments.chatId, [...since.keys()]), isNotNull(attachments.messageId)))
+      .where(
+        and(
+          inArray(
+            attachments.chatId,
+            chats.map((c) => c.chat.id),
+          ),
+          isNotNull(attachments.messageId),
+        ),
+      )
       .orderBy(desc(messages.seq), attachments.sortOrder)
       .limit(1000);
-    return rows
-      .filter((r) => {
-        const from = since.get(r.a.chatId);
-        return !from || r.sentAt >= from;
-      })
-      .map((r) => ({
-        ...attachmentDto(r.a),
-        chatId: r.a.chatId,
-        messageId: r.messageId,
-        sentAt: r.sentAt,
-        author: [r.firstName, r.lastName].filter(Boolean).join(' ') || null,
-      }));
+    return rows.map((r) => ({
+      ...attachmentDto(r.a),
+      chatId: r.a.chatId,
+      messageId: r.messageId,
+      sentAt: r.sentAt,
+      author: [r.firstName, r.lastName].filter(Boolean).join(' ') || null,
+    }));
   }
 
   /** Gallery of a chat, including its threads. */

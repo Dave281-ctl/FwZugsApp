@@ -222,7 +222,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 
 **Regeln für Gruppen und Einzelchats:**
 
-- Wer später zu einer Gruppe kommt, sieht keine älteren Nachrichten, auch nicht in Zitaten, Suche und Galerie.
+- Wer später zu einer Gruppe kommt, sieht immer auch die alten Nachrichten, ebenso in Suche und Galerie. Sie zählen aber nicht als ungelesen.
 - Jedes Mitglied darf die Gruppe umbenennen und Personen hinzufügen. Entfernen darf nur, wer die Gruppe erstellt hat. Verlässt diese Person die Gruppe, übernimmt das langjährigste Mitglied. Eine leere Gruppe wird gelöscht.
 - In einem Einzelchat mit einer deaktivierten Person kann man lesen, aber nicht mehr schreiben.
 
