@@ -23,11 +23,11 @@ services:
       UPLOAD_DIR: /data/uploads
       BACKUP_DIR: /backups
     ports:
-      - "127.0.0.1:${APP_PORT:-8480}:3000"
+      - '127.0.0.1:${APP_PORT:-8480}:3000'
     volumes:
       - ./data/uploads:/data/uploads
       - ./backups:/backups
-    user: "${PUID:-1026}:${PGID:-100}"
+    user: '${PUID:-1026}:${PGID:-100}'
     read_only: true
     tmpfs:
       - /tmp
@@ -40,7 +40,7 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "dist/healthcheck.js"]
+      test: ['CMD', 'node', 'dist/healthcheck.js']
       interval: 30s
       timeout: 5s
       retries: 3
@@ -64,15 +64,18 @@ services:
       - no-new-privileges:true
     mem_limit: 512m
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - backend
 
-  # Nightly auto-update (03:00, rule is set in the admin area)
+  # Nightly auto-update (03:00, rule is set in the admin area).
+  # Available from milestone M7. Until then the profile keeps it switched off;
+  # enable later with: docker compose --profile updater up -d
   updater:
+    profiles: [updater]
     image: ghcr.io/dave281-ctl/fwzugsapp-updater:${UPDATER_VERSION:-latest}
     container_name: fwzugsapp-updater
     restart: unless-stopped
@@ -84,17 +87,18 @@ services:
       UPDATE_CRON: ${UPDATE_CRON:-0 3 * * *}
       COMPOSE_PROJECT_DIR: /stack
     volumes:
-      - ./:/stack   # needs docker-compose.yml + .env (sets APP_VERSION)
+      - ./:/stack # needs docker-compose.yml + .env (sets APP_VERSION)
     security_opt:
       - no-new-privileges:true
     depends_on:
       - socket-proxy
     networks:
-      - web       # GHCR access + app
+      - web # GHCR access + app
       - dockerapi
 
   # Only allows the Docker API calls the updater really needs
   socket-proxy:
+    profiles: [updater]
     image: tecnativa/docker-socket-proxy:0.3
     container_name: fwzugsapp-socket-proxy
     restart: unless-stopped

@@ -1,0 +1,38 @@
+{
+  "name": "fwzugsapp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PWA für einen Feuerwehrzug: Termine, Chat, Dokumente und Präsenz",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "apps/server",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "run-p -l dev:*",
+    "dev:server": "npm run dev -w @fwzug/server",
+    "dev:web": "npm run dev -w @fwzug/web",
+    "build": "npm run build -w @fwzug/web && npm run build -w @fwzug/server",
+    "start": "npm start -w @fwzug/server",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspaces --if-present",
+    "db:generate": "npm run db:generate -w @fwzug/server"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "npm-run-all2": "^9.1.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
