@@ -26,7 +26,7 @@ RUN npm ci --omit=dev --no-audit --no-fund --workspace @fwzug/server --include-w
   && rm -rf node_modules/@fwzug
 
 # --- Only for its backup programs ---
-FROM docker.io/library/postgres:16-alpine AS postgres
+FROM docker.io/library/postgres:19-alpine AS postgres
 
 # --- Runtime ---
 FROM ${NODE_IMAGE}
