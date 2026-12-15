@@ -487,7 +487,7 @@ Durchblättern lässt sich das Onboarding mit Wischen oder Tippen. Unter «Ich �
 
 ### 14.1 Versionierung
 
-- **Start mit 0.1.0.** Fixes und kleine Änderungen erhöhen die letzte Stelle (0.1.**X**), neue Funktionen die mittlere (0.**X**.0). Die erste Stelle wird nur auf deine Anweisung erhöht.
+- **Start mit 0.0.1.** Fixes und kleine Änderungen erhöhen die letzte Stelle (0.0.**X**), neue Funktionen die mittlere (0.**X**.0). Die erste Stelle wird nur auf deine Anweisung erhöht.
 - Ein Release wird **nur auf deine Anweisung** erstellt:
   1. Tag `vX.Y.Z` auf main;
   2. GitHub Release mit Changelog.
@@ -549,7 +549,7 @@ FwZugsApp/
 | # | Inhalt | Ergebnis |
 |---|---|---|
 | M0 | Grundgerüst: Monorepo, CI, Dockerfile, Compose, Healthcheck, Migrationen, Erst-Admin | Läuft leer auf dem NAS |
-| M1 | Login per Code, Einladungen, Profile, Dienstgrade, Rollen/Rechte, Geräte, Personenliste mit Anruf, Branding, Module, Hell/Dunkel | Erstes Release 0.1.0 möglich |
+| M1 | Login per Code, Einladungen, Profile, Dienstgrade, Rollen/Rechte, Geräte, Personenliste mit Anruf, Branding, Module, Hell/Dunkel | Erstes Release 0.0.1 |
 | M2 | Kategorien, Termine (mit/ohne Datum), Teilnahme, Terminliste, Kalender, Detailansicht, iCal-Abo | |
 | M3 | Chat: Zug/Kader/Gruppen/Direkt, Threads, Reaktionen, Umfragen, Medien/Galerie, Suche | |
 | M4 | Kader-Dokument mit Versionen oder Planungsstatus, Mannschafts-PDF, Volltextsuche im Dokumentinhalt | |
