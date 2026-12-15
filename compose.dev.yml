@@ -1,4 +1,4 @@
-# Lokale Entwicklungs-Datenbank (nicht für den Betrieb).
+# Lokale Entwicklungs-Datenbank und Mail-Fänger (nicht für den Betrieb).
 # Start: podman compose -f compose.dev.yml up -d   (oder: docker compose …)
 name: fwzugsapp-dev
 
@@ -15,6 +15,13 @@ services:
     volumes:
       - devdb:/var/lib/postgresql/data
       - ./apps/server/dev-initdb:/docker-entrypoint-initdb.d:ro,z
+
+  # Fängt alle Mails ab (Anmeldecodes, Einladungen): http://localhost:8025
+  mail:
+    image: docker.io/axllent/mailpit:v1
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
 
 volumes:
   devdb: {}

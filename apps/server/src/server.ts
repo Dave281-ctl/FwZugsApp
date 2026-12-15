@@ -7,6 +7,7 @@ import { loadConfig } from './config.js';
 import { createDb } from './db/client.js';
 import { ensureInitialAdmin } from './db/initialAdmin.js';
 import { runMigrations } from './db/migrate.js';
+import { createMailer } from './lib/mailer.js';
 import { APP_VERSION } from './version.js';
 
 // src/server.ts (dev) and dist/server.js (build) both sit one level below the package root
@@ -31,7 +32,7 @@ async function main() {
   const app = await buildApp({
     logger: log,
     version: APP_VERSION,
-    trustProxy: config.TRUST_PROXY,
+    ctx: { db, config, mailer: createMailer(config, log) },
     checkDb: async () => {
       await db.execute(sql`select 1`);
     },

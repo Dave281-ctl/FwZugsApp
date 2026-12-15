@@ -1,82 +1,102 @@
 <script lang="ts">
-  interface Health {
-    status: 'ok' | 'error';
-    version: string;
-    db: 'ok' | 'error';
-  }
+  import TabBar from './components/TabBar.svelte';
+  import Toast from './components/Toast.svelte';
+  import { errorMessage, setUnauthorizedHandler } from './lib/api';
+  import { match, navigate, route, startRouter } from './lib/router.svelte';
+  import { app, loadConfig, loadMe } from './lib/state.svelte';
+  import { showToast } from './lib/toast.svelte';
+  import Devices from './pages/Devices.svelte';
+  import Invitations from './pages/Invitations.svelte';
+  import Invite from './pages/Invite.svelte';
+  import Login from './pages/Login.svelte';
+  import Me from './pages/Me.svelte';
+  import People from './pages/People.svelte';
+  import Person from './pages/Person.svelte';
+  import PersonEdit from './pages/PersonEdit.svelte';
+  import Placeholder from './pages/Placeholder.svelte';
+  import Admin from './pages/admin/Admin.svelte';
+  import AdminDevices from './pages/admin/AdminDevices.svelte';
+  import Branding from './pages/admin/Branding.svelte';
+  import Modules from './pages/admin/Modules.svelte';
+  import Order from './pages/admin/Order.svelte';
+  import Permissions from './pages/admin/Permissions.svelte';
+  import Ranks from './pages/admin/Ranks.svelte';
 
-  let health = $state<Health | null>(null);
-  let failed = $state(false);
+  let fatal = $state('');
 
-  async function load() {
-    try {
-      const res = await fetch('/api/health');
-      health = (await res.json()) as Health;
-    } catch {
-      failed = true;
-    }
-  }
+  startRouter();
+  setUnauthorizedHandler(() => {
+    app.me = null;
+    showToast('Du wurdest abgemeldet.', 'error');
+  });
 
-  load();
+  Promise.all([loadConfig(), loadMe()])
+    .catch((err: unknown) => (fatal = errorMessage(err)))
+    .finally(() => (app.ready = true));
+
+  const invite = $derived(match<'token'>('/einladung/:token'));
+  const adminOnly = $derived(route.path.startsWith('/admin'));
+
+  $effect(() => {
+    if (app.me && (route.path === '/' || route.path === '/login'))
+      navigate('/termine', { replace: true });
+    if (app.me && adminOnly && !app.me.isAdmin) navigate('/ich', { replace: true });
+  });
 </script>
 
-<main>
-  <div class="card">
-    <img src="/favicon.svg" alt="" width="64" height="64" />
-    <h1>FwZugsApp</h1>
-    <p class="muted">Das Grundgerüst läuft. Die Funktionen folgen in den nächsten Meilensteinen.</p>
-
-    {#if failed}
-      <p class="status error">Server nicht erreichbar</p>
-    {:else if health}
-      <p class="status" class:error={health.status !== 'ok'}>
-        Server {health.status === 'ok' ? 'bereit' : 'gestört'} · Datenbank {health.db === 'ok'
-          ? 'verbunden'
-          : 'nicht erreichbar'}
-      </p>
-      <p class="muted small">Version {health.version}</p>
+{#if fatal}
+  <p class="empty error-text">{fatal}</p>
+{:else if !app.ready}
+  <p class="empty">…</p>
+{:else if invite}
+  {#key invite.token}<Invite token={invite.token} />{/key}
+{:else if !app.me}
+  <Login />
+{:else if !app.me.profileComplete}
+  <PersonEdit id={app.me.id} onboarding />
+{:else}
+  {@const person = match<'id'>('/personen/:id')}
+  {@const personEdit = match<'id'>('/personen/:id/bearbeiten')}
+  {#key route.path}
+    {#if route.path === '/termine'}
+      <Placeholder title="Termine" text="Hier erscheinen bald deine Termine und ToDos." />
+    {:else if route.path === '/kalender'}
+      <Placeholder title="Kalender" text="Der Kalender folgt im nächsten Schritt." />
+    {:else if route.path === '/chats' && app.config?.modules.chat}
+      <Placeholder title="Chats" text="Die Chats folgen in einem späteren Schritt." />
+    {:else if route.path === '/personen'}
+      <People />
+    {:else if personEdit}
+      <PersonEdit id={personEdit.id} />
+    {:else if person}
+      <Person id={person.id} />
+    {:else if route.path === '/ich'}
+      <Me />
+    {:else if route.path === '/ich/geraete'}
+      <Devices />
+    {:else if route.path === '/einladen'}
+      <Invitations />
+    {:else if route.path === '/admin'}
+      <Admin />
+    {:else if route.path === '/admin/benutzer'}
+      <People admin />
+    {:else if route.path === '/admin/reihenfolge'}
+      <Order />
+    {:else if route.path === '/admin/dienstgrade'}
+      <Ranks />
+    {:else if route.path === '/admin/rechte'}
+      <Permissions />
+    {:else if route.path === '/admin/module'}
+      <Modules />
+    {:else if route.path === '/admin/branding'}
+      <Branding />
+    {:else if route.path === '/admin/geraete'}
+      <AdminDevices />
     {:else}
-      <p class="muted">Verbinde …</p>
+      <Placeholder title="Nicht gefunden" text="Diese Seite gibt es nicht." />
     {/if}
-  </div>
-</main>
+  {/key}
+  <TabBar />
+{/if}
 
-<style>
-  main {
-    display: grid;
-    place-items: center;
-    min-height: 100dvh;
-    padding: 24px;
-  }
-
-  .card {
-    width: 100%;
-    max-width: 420px;
-    padding: 32px 24px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    text-align: center;
-  }
-
-  h1 {
-    margin: 16px 0 8px;
-    font-size: 1.75rem;
-  }
-
-  .muted {
-    color: var(--text-muted);
-  }
-
-  .small {
-    font-size: 0.875rem;
-  }
-
-  .status {
-    margin-top: 24px;
-    font-weight: 600;
-  }
-
-  .status.error {
-    color: var(--color-primary);
-  }
-</style>
+<Toast />

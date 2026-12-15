@@ -105,7 +105,9 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 
 ### 4.2 Einladung
 
-1. Kader oder Admin erfasst eine E-Mail-Adresse, dazu optional Name und Dienstgrad.
+1. Kader oder Admin erfasst eine E-Mail-Adresse und den Dienstgrad, dazu optional den Namen. Der Dienstgrad ist Pflicht, weil er die Gruppe bestimmt. Könnte ihn die eingeladene Person selbst wählen, könnte sie sich selbst ins Kader setzen.
+   - Einen Kader-Dienstgrad vergeben nur Kader und Admin, auch wenn eine Person aus der Mannschaft das Recht zum Einladen hat.
+   - Der Link lässt sich nach dem Einladen auch kopieren und auf anderem Weg schicken.
 2. Die eingeladene Person erhält eine Mail mit Link. Der Link ist 7 Tage gültig und nur einmal verwendbar.
 3. Beim Öffnen des Links ergänzt die Person ihr Profil und durchläuft das Onboarding.
 
@@ -360,7 +362,7 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 - **Pflicht:** Dienstgrad, Vorname, Nachname, E-Mail.
 - **Optional:** Natelnummer, Fahrberechtigung (Freitext), Spezialisierung (Freitext, z.B. «Atemschutz, Maschinist»), Profilbild. Ohne Bild werden die Initialen angezeigt.
 - **Wer bearbeiten darf:**
-  - Jede Person bearbeitet ihre eigenen Daten.
+  - Jede Person bearbeitet ihre eigenen Daten, ausser Dienstgrad und E-Mail-Adresse.
   - Das Kader darf die Personendaten der Mannschaft bearbeiten, inkl. Dienstgrad und Zusatzfeldern, deren Sichtbarkeit «alle» oder «Kader» ist.
   - Folgendes bleibt dem Admin vorbehalten:
     - die E-Mail-Adresse anderer Personen, weil sie zugleich der Login ist. Sonst könnte jemand den Login auf die eigene Adresse umleiten.
@@ -441,7 +443,7 @@ Durchblättern lässt sich das Onboarding mit Wischen oder Tippen. Unter «Ich �
 
 - Es werden nur die Header des Reverse Proxy vertraut (Trust Proxy).
 - Sicherheits-Header: HSTS, strenge CSP, `X-Content-Type-Options`, `Referrer-Policy`, Permissions-Policy.
-- Eigene Formular-Endpunkte sind gegen CSRF geschützt (SameSite plus Token).
+- Eigene Formular-Endpunkte sind gegen CSRF geschützt (SameSite-Cookie, eigener Request-Header und Prüfung der Herkunft).
 
 ### Login
 

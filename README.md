@@ -2,7 +2,7 @@
 
 Installierbare WebApp (PWA) für einen Feuerwehrzug: Termine, Chat, Dokumente und Präsenz an einem Ort. Läuft selbst gehostet mit Docker, z.B. auf einem Synology NAS.
 
-> Status: in Planung. Siehe [docs/PLAN.md](docs/PLAN.md).
+> Status: in Entwicklung. Siehe [docs/PLAN.md](docs/PLAN.md).
 
 ## Installation (Kurzfassung)
 
@@ -22,11 +22,11 @@ Voraussetzungen: Node.js 22, npm sowie Docker oder Podman für die Datenbank.
 
 ```sh
 npm install
-podman compose -f compose.dev.yml up -d   # Postgres 16 auf 127.0.0.1:5432 (oder docker compose …)
+podman compose -f compose.dev.yml up -d   # Postgres 16 und Mailpit (oder docker compose …)
 npm run dev                               # Server :3000 + Web-App mit Live-Reload :5173
 ```
 
-Danach http://localhost:5173 öffnen. Die Entwicklungswerte stehen in `apps/server/dev.env`.
+Danach http://localhost:5173 öffnen und mit `admin@example.ch` anmelden. Den Anmeldecode zeigt Mailpit unter http://localhost:8025. Die Entwicklungswerte stehen in `apps/server/dev.env`.
 
 | Befehl                        | Zweck                                                                                                    |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------- |

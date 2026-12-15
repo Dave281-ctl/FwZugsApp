@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { buildApp, type AppOptions } from './app.js';
+import { loadConfig } from './config.js';
+import type { Db } from './db/client.js';
 
 const logger = pino({ level: 'silent' });
 
@@ -11,7 +13,12 @@ function make(overrides: Partial<AppOptions> = {}) {
   return buildApp({
     logger,
     version: '1.2.3',
-    trustProxy: 'loopback',
+    ctx: {
+      // These tests do not touch the database
+      db: {} as Db,
+      config: loadConfig({ DATABASE_URL: 'postgres://x', APP_SECRET: 's'.repeat(32) }),
+      mailer: { send: async () => {} },
+    },
     checkDb: async () => {},
     ...overrides,
   });

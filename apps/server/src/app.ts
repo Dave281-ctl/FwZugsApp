@@ -1,15 +1,29 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import { resolveSession, SESSION_COOKIE } from './auth/session.js';
+import type { Ctx } from './context.js';
+import { HttpError, registerErrorHandler } from './lib/http.js';
+import { registerAdminRoutes } from './routes/admin.js';
+import { registerAuthRoutes } from './routes/auth.js';
+import { registerBrandingRoutes } from './routes/branding.js';
+import { registerInvitationRoutes } from './routes/invitations.js';
+import { registerMeRoutes } from './routes/me.js';
+import { registerPeopleRoutes } from './routes/people.js';
 
 export interface AppOptions {
   logger: FastifyBaseLogger;
   version: string;
-  trustProxy: string;
+  ctx: Ctx;
   /** Throws if the database is not reachable. */
   checkDb: () => Promise<void>;
+  /** Only for tests: switch off the per-IP limits. */
+  disableRateLimit?: boolean;
   /** Folder with the built web app; served if it exists. */
   staticDir?: string;
 }
@@ -19,7 +33,7 @@ const HEALTH_DB_TIMEOUT_MS = 3000;
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     loggerInstance: opts.logger,
-    trustProxy: opts.trustProxy,
+    trustProxy: opts.ctx.config.TRUST_PROXY,
     // Log requests, but not the healthcheck that runs every 30 s
     logController: new LogController({
       disableRequestLogging: (req) => req.url === '/api/health',
@@ -47,6 +61,51 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.addHook('onSend', async (_req, reply) => {
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   });
+
+  registerErrorHandler(app);
+  await app.register(cookie);
+  await app.register(rateLimit, {
+    global: false,
+    ...(opts.disableRateLimit ? { allowList: () => true } : {}),
+  });
+  await app.register(multipart, {
+    limits: { fileSize: opts.ctx.config.MAX_UPLOAD_MB * 1024 * 1024, files: 1 },
+  });
+
+  // CSRF (plan 13): changing API calls need our own header, which a foreign site
+  // cannot send without a CORS preflight (we allow none), and a matching Origin.
+  const allowedHosts = new Set<string>();
+  if (opts.ctx.config.PUBLIC_URL) allowedHosts.add(new URL(opts.ctx.config.PUBLIC_URL).host);
+  app.addHook('onRequest', async (req) => {
+    if (!req.url.startsWith('/api/') || ['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
+    if (req.headers['x-fwzug'] !== '1') throw new HttpError(403, 'Ungültige Anfrage (CSRF)');
+    const origin = req.headers.origin;
+    if (origin) {
+      let host: string | undefined;
+      try {
+        host = new URL(origin).host;
+      } catch {
+        host = undefined;
+      }
+      if (!host || (host !== req.host && !allowedHosts.has(host))) {
+        throw new HttpError(403, 'Ungültige Anfrage (Herkunft)');
+      }
+    }
+  });
+
+  app.decorateRequest('user', null);
+  app.addHook('onRequest', async (req) => {
+    if (!req.url.startsWith('/api/')) return;
+    const token = req.cookies[SESSION_COOKIE];
+    if (token) req.user = await resolveSession(opts.ctx.db, opts.ctx.config.APP_SECRET, token);
+  });
+
+  registerAuthRoutes(app, opts.ctx);
+  registerMeRoutes(app, opts.ctx);
+  registerPeopleRoutes(app, opts.ctx);
+  registerInvitationRoutes(app, opts.ctx);
+  registerAdminRoutes(app, opts.ctx);
+  registerBrandingRoutes(app, opts.ctx);
 
   app.get('/api/health', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store');

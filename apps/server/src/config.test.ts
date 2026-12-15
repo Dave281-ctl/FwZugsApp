@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config.js';
 
-const base = { DATABASE_URL: 'postgres://u:p@db:5432/x' };
+const base = { DATABASE_URL: 'postgres://u:p@db:5432/x', APP_SECRET: 'x'.repeat(32) };
 
 describe('loadConfig', () => {
   it('setzt Standardwerte', () => {
@@ -29,5 +29,14 @@ describe('loadConfig', () => {
       /INITIAL_ADMIN_EMAIL/,
     );
     expect(() => loadConfig({ ...base, PORT: '99999' })).toThrow(/PORT/);
+    expect(() => loadConfig({ ...base, APP_SECRET: 'kurz' })).toThrow(/APP_SECRET/);
+  });
+
+  it('setzt Cookies nur in der Entwicklung ohne Secure', () => {
+    expect(loadConfig(base).COOKIE_SECURE).toBe(true);
+    expect(loadConfig({ ...base, NODE_ENV: 'development' }).COOKIE_SECURE).toBe(false);
+    expect(
+      loadConfig({ ...base, NODE_ENV: 'development', COOKIE_SECURE: 'true' }).COOKIE_SECURE,
+    ).toBe(true);
   });
 });

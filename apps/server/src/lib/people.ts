@@ -1,0 +1,94 @@
+import { asc, eq } from 'drizzle-orm';
+import type { AuthUser } from '../auth/session.js';
+import { can } from '../auth/session.js';
+import type { Db } from '../db/client.js';
+import { ranks, users, userSettings } from '../db/schema.js';
+import { getSetting } from './settings.js';
+
+type UserRow = typeof users.$inferSelect;
+type RankRow = typeof ranks.$inferSelect;
+
+export const BASE_FIELDS = [
+  'firstName',
+  'lastName',
+  'phone',
+  'drivingLicense',
+  'specialization',
+] as const;
+export const ADMIN_FIELDS = ['rankId', 'email', 'group', 'isAdmin', 'isActive'] as const;
+export type EditableField = (typeof BASE_FIELDS)[number] | (typeof ADMIN_FIELDS)[number];
+
+/**
+ * Plan 10.1: who may edit what.
+ * - everyone: own data, except the rank (otherwise anyone could make themselves Kader)
+ * - Kader (people.editMannschaft): data of the Mannschaft including the rank
+ * - Admin: everything, including e-mail, group, admin right and deactivation
+ */
+export function editableFields(
+  actor: AuthUser,
+  target: Pick<UserRow, 'id' | 'group' | 'isAdmin'>,
+): Set<EditableField> {
+  if (actor.isAdmin) return new Set([...BASE_FIELDS, ...ADMIN_FIELDS]);
+  if (actor.id === target.id) return new Set(BASE_FIELDS);
+  if (can(actor, 'people.editMannschaft') && target.group === 'mannschaft' && !target.isAdmin) {
+    return new Set([...BASE_FIELDS, 'rankId']);
+  }
+  return new Set();
+}
+
+/** Only Kader and admins may hand out ranks that lead into the Kader. */
+export function canAssignRank(actor: AuthUser, rank: Pick<RankRow, 'defaultGroup'>): boolean {
+  return actor.isAdmin || actor.group === 'kader' || rank.defaultGroup === 'mannschaft';
+}
+
+export function personDto(user: UserRow, rank: RankRow | null, viewer?: AuthUser) {
+  return {
+    id: user.id,
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    phone: user.phone,
+    drivingLicense: user.drivingLicense,
+    specialization: user.specialization,
+    group: user.group,
+    isAdmin: user.isAdmin,
+    isActive: user.isActive,
+    sortOrder: user.sortOrder,
+    rank: rank ? { id: rank.id, name: rank.name, short: rank.short } : null,
+    avatarUrl: user.avatar ? `/api/avatars/${user.avatar}` : null,
+    profileComplete: Boolean(user.firstName && user.lastName && user.rankId),
+    editable: viewer ? [...editableFields(viewer, user)] : [],
+  };
+}
+
+export async function findPerson(db: Db, id: string) {
+  const [row] = await db
+    .select({ user: users, rank: ranks })
+    .from(users)
+    .leftJoin(ranks, eq(ranks.id, users.rankId))
+    .where(eq(users.id, id));
+  return row ?? null;
+}
+
+export async function listPeople(db: Db) {
+  return db
+    .select({ user: users, rank: ranks })
+    .from(users)
+    .leftJoin(ranks, eq(ranks.id, users.rankId))
+    .orderBy(asc(users.sortOrder), asc(users.lastName), asc(users.firstName));
+}
+
+export async function meDto(db: Db, auth: AuthUser) {
+  const person = await findPerson(db, auth.id);
+  if (!person) return null;
+  const [userSetting] = await db
+    .select()
+    .from(userSettings)
+    .where(eq(userSettings.userId, auth.id));
+  const defaults = await getSetting(db, 'userDefaults');
+  return {
+    ...personDto(person.user, person.rank, auth),
+    permissions: [...auth.permissions],
+    settings: { theme: userSetting?.theme ?? defaults.theme },
+  };
+}

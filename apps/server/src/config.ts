@@ -18,9 +18,27 @@ const schema = z.object({
   // Only the Synology reverse proxy can reach the app (port bound to 127.0.0.1),
   // so trusting loopback and private networks means trusting exactly that proxy.
   TRUST_PROXY: z.string().default('loopback,uniquelocal'),
+  /** Key for hashing login codes and tokens (HMAC). */
+  APP_SECRET: z.string().min(32, 'mindestens 32 Zeichen (openssl rand -hex 32)'),
+  /** Cookies only over https. Off only for local development over http. */
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  UPLOAD_DIR: z.string().default('./data/uploads'),
+  MAX_UPLOAD_MB: z.coerce.number().positive().default(200),
+  SMTP_HOST: optional(z.string()),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  SMTP_USER: optional(z.string()),
+  SMTP_PASSWORD: optional(z.string()),
+  SMTP_FROM: z.string().default('FwZugsApp <noreply@localhost>'),
 });
 
-export type Config = z.infer<typeof schema>;
+export type Config = Omit<z.infer<typeof schema>, 'COOKIE_SECURE'> & { COOKIE_SECURE: boolean };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const result = schema.safeParse(env);
@@ -28,5 +46,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const lines = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
     throw new Error(`Ungültige Konfiguration:\n${lines.join('\n')}`);
   }
-  return result.data;
+  const data = result.data;
+  return { ...data, COOKIE_SECURE: data.COOKIE_SECURE ?? data.NODE_ENV !== 'development' };
 }

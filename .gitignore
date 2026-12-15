@@ -17,3 +17,4 @@ deploy/backups/
 
 # Build output of the web app, served by the server
 apps/server/public/
+apps/server/data/

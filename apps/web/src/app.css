@@ -1,10 +1,16 @@
+/* Colours: dark is the default (plan 10.2). Primary colour only for accents (plan 11). */
 :root {
   --color-primary: #b3261e;
   --color-secondary: #2b2f36;
-  --bg: #121417;
-  --surface: #1c1f24;
+  --bg: #111316;
+  --surface: #1b1e23;
+  --surface-2: #262a31;
+  --border: #2e333b;
   --text: #f2f3f5;
   --text-muted: #9aa1ab;
+  --danger: #d93a2f;
+  --warning: #e8871e;
+  --ok: #3aa76d;
   --radius: 16px;
   color-scheme: dark;
   font-family:
@@ -14,14 +20,29 @@
     'Segoe UI',
     Roboto,
     sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
   background: var(--bg);
   color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root[data-theme='light'] {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #eceef1;
+  --border: #dfe2e6;
+  --text: #15171a;
+  --text-muted: #5b626c;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f6f7f9;
+  :root[data-theme='system'] {
+    --bg: #f4f5f7;
     --surface: #ffffff;
+    --surface-2: #eceef1;
+    --border: #dfe2e6;
     --text: #15171a;
     --text-muted: #5b626c;
     color-scheme: light;
@@ -35,4 +56,334 @@
 body {
   margin: 0;
   min-height: 100dvh;
+}
+
+a {
+  color: inherit;
+}
+
+/* --- Layout --- */
+
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 0 calc(88px + env(safe-area-inset-bottom));
+}
+
+.content {
+  padding: 8px 16px 16px;
+}
+
+.section-title {
+  margin: 24px 16px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.card {
+  margin: 0 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+svg {
+  display: block;
+}
+
+.card.spaced {
+  margin-bottom: 12px;
+}
+
+.card.below {
+  margin-top: 12px;
+}
+
+.card.padded .muted + .segmented {
+  margin-top: 8px;
+}
+
+.card.padded {
+  padding: 16px;
+}
+
+/* --- Lists --- */
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+}
+
+.list-item + .list-item {
+  border-top: 1px solid var(--border);
+}
+
+a.list-item:active,
+button.list-item:active {
+  background: var(--surface-2);
+}
+
+.list-item .leading {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  color: var(--text-muted);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Buttons (plan 11: filled = main, outlined = secondary, text = minor) --- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.btn-outline {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn-text {
+  min-height: 44px;
+  padding: 0 8px;
+  background: none;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+}
+
+.icon-btn.filled {
+  background: var(--surface-2);
+  color: var(--ok);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* --- Forms --- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.field > span {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--text-muted);
+}
+
+.hint {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+}
+
+.switch-row + .switch-row {
+  border-top: 1px solid var(--border);
+}
+
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 50px;
+  height: 30px;
+  margin: 0;
+  border-radius: 15px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch:checked {
+  background: var(--ok);
+}
+
+.switch:checked::after {
+  transform: translateX(20px);
+}
+
+.segmented {
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.segmented button {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segmented button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+}
+
+/* --- Small parts --- */
+
+.muted {
+  color: var(--text-muted);
+}
+
+.error-text {
+  color: var(--danger);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.empty {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.notice {
+  margin: 0 12px 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border-left: 4px solid var(--warning);
+  background: var(--surface);
+  font-size: 0.9rem;
 }
