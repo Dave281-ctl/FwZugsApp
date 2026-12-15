@@ -71,9 +71,8 @@ services:
     networks:
       - backend
 
-  # Nightly auto-update (03:00, rule is set in the admin area).
-  # Available from milestone M7. Until then the profile keeps it switched off;
-  # enable later with: docker compose --profile updater up -d
+  # Updates the app at night (the rule is set in the app under Admin > System).
+  # Switched on by COMPOSE_PROFILES=updater in .env, see docs/BETRIEB.md
   updater:
     profiles: [updater]
     image: ghcr.io/dave281-ctl/fwzugsapp-updater:${UPDATER_VERSION:-latest}
@@ -82,36 +81,48 @@ services:
     environment:
       TZ: ${TZ:-Europe/Zurich}
       DOCKER_HOST: tcp://socket-proxy:2375
+      APP_CONTAINER: fwzugsapp-app
       APP_INTERNAL_URL: http://app:3000
-      UPDATER_TOKEN: ${UPDATER_TOKEN}
-      UPDATE_CRON: ${UPDATE_CRON:-0 3 * * *}
-      COMPOSE_PROJECT_DIR: /stack
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      UPDATE_TIME: ${UPDATE_TIME:-03:00}
     volumes:
-      - ./:/stack # needs docker-compose.yml + .env (sets APP_VERSION)
+      - ./:/stack # only to write APP_VERSION into .env
+    read_only: true
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE # the .env belongs to the DSM user
+    mem_limit: 128m
     depends_on:
       - socket-proxy
     networks:
-      - web # GHCR access + app
+      - web # image registry + app
       - dockerapi
 
-  # Only allows the Docker API calls the updater really needs
+  # Passes on only the parts of the Docker API the updater needs. Whoever reaches it can still
+  # control containers: that is why it sits in a network with nobody but the updater.
   socket-proxy:
     profiles: [updater]
-    image: tecnativa/docker-socket-proxy:0.3
+    image: tecnativa/docker-socket-proxy:v0.5.0
     container_name: fwzugsapp-socket-proxy
     restart: unless-stopped
     environment:
       CONTAINERS: 1
       IMAGES: 1
       NETWORKS: 1
-      VOLUMES: 1
-      INFO: 1
       POST: 1
-      DELETE: 1
+      EVENTS: 0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
     networks:
       - dockerapi
 
