@@ -1,0 +1,20 @@
+# Lokale Entwicklungs-Datenbank (nicht für den Betrieb).
+# Start: podman compose -f compose.dev.yml up -d   (oder: docker compose …)
+name: fwzugsapp-dev
+
+services:
+  db:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: fwzug
+      POSTGRES_PASSWORD: fwzug
+      POSTGRES_DB: fwzug
+      TZ: Europe/Zurich
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - devdb:/var/lib/postgresql/data
+      - ./apps/server/dev-initdb:/docker-entrypoint-initdb.d:ro,z
+
+volumes:
+  devdb: {}
