@@ -74,12 +74,19 @@
     ].filter((g) => g.people.length > 0),
   );
 
-  /** «6 von 8» counts everyone who has not declined; unofficial events count the yes answers. */
+  /** Everyone who has not declined; at unofficial events only the yes answers. */
+  const coming = (people: EventDetail['participants']) =>
+    people.filter((p) =>
+      event?.category.official ? p.status !== 'abgemeldet' : p.status === 'dabei',
+    ).length;
+
+  const totals = $derived([
+    ...groups.map((g) => ({ title: g.title, n: coming(g.people) })),
+    ...(event?.visitors == null || !event.date ? [] : [{ title: 'Gäste', n: event.visitors }]),
+  ]);
+
   function count(people: EventDetail['participants']): string {
-    const n = event?.category.official
-      ? people.filter((p) => p.status !== 'abgemeldet').length
-      : people.filter((p) => p.status === 'dabei').length;
-    return `${n} von ${people.length} ${event?.category.official ? 'nicht abgemeldet' : 'dabei'}`;
+    return `${coming(people)} von ${people.length} ${event?.category.official ? 'nicht abgemeldet' : 'dabei'}`;
   }
 
   async function respond(status: Status) {
@@ -292,6 +299,13 @@
       </div>
     {/if}
 
+    {#if groups.length > 0}
+      <div class="card below totals">
+        <span>Total <b>{totals.reduce((sum, t) => sum + t.n, 0)}</b></span>
+        {#each totals as t (t.title)}<span>{t.title} <b>{t.n}</b></span>{/each}
+      </div>
+    {/if}
+
     {#each groups as g (g.title)}
       <h2 class="section-title">{g.title} · {count(g.people)}</h2>
       <div class="card">
@@ -420,6 +434,14 @@
     background: var(--danger);
     border-color: var(--danger);
     color: #fff;
+  }
+
+  .totals {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 12px 16px;
   }
 
   .person.away {

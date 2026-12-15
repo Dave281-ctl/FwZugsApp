@@ -38,6 +38,14 @@ export const listSettingsSchema = z.object({
   todos: z.boolean().default(true),
 });
 
+/** Plan 10.3: the buttons on the page of a person, for everyone. */
+export const contactSchema = z.object({
+  call: z.boolean().default(true),
+  sms: z.boolean().default(true),
+  direct: z.boolean().default(true),
+  mention: z.boolean().default(true),
+});
+
 export const userDefaultsSchema = z.object({
   theme: z.enum(['dark', 'light', 'system']).default('dark'),
   list: listSettingsSchema.prefault({}),
@@ -47,6 +55,7 @@ const SCHEMAS = {
   branding: brandingSchema,
   modules: modulesSchema,
   planning: planningSchema,
+  contact: contactSchema,
   userDefaults: userDefaultsSchema,
 } as const;
 

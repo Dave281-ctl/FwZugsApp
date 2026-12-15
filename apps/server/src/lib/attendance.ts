@@ -1,4 +1,4 @@
-import { and, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { can, type Viewer } from '../auth/session.js';
 import type { Ctx } from '../context.js';
 import { attendanceEntries, events } from '../db/schema.js';
@@ -16,6 +16,15 @@ export async function hasAttendance(ctx: Ctx, viewer: Viewer, e: LoadedEvent): P
   const day = lastDay(e.event);
   if (!can(viewer, 'attendance.manage') || day === null || day < oldest(ctx)) return false;
   return (await getSetting(ctx.db, 'modules')).attendance;
+}
+
+/** Only their number, for everyone who sees the event. Null: there is no attendance list. */
+export async function countVisitors(ctx: Ctx, eventId: string): Promise<number | null> {
+  if (!(await getSetting(ctx.db, 'modules')).attendance) return null;
+  return ctx.db.$count(
+    attendanceEntries,
+    and(eq(attendanceEntries.eventId, eventId), isNotNull(attendanceEntries.visitor)),
+  );
 }
 
 export async function removeOldAttendance(ctx: Ctx): Promise<void> {

@@ -65,7 +65,16 @@ export interface Modules {
   todos: boolean;
 }
 
+/** Buttons on the page of a person, chosen by the admin for everyone. */
+export interface ContactButtons {
+  call: boolean;
+  sms: boolean;
+  direct: boolean;
+  mention: boolean;
+}
+
 export interface AppConfig {
+  contact: ContactButtons;
   branding: Branding;
   modules: Modules;
   maxUploadMb: number;
@@ -195,6 +204,8 @@ export interface EventDetail extends EventItem {
   todos: { canManage: boolean; list: Todo[] } | null;
   /** This person keeps the attendance list. */
   attendance: boolean;
+  /** Guests on the attendance list; null: there is none. */
+  visitors: number | null;
   canEdit: boolean;
   participants: (PersonRef & { group: Group; status: Status; eventKader?: boolean })[];
   teamPdf: DocumentInfo | null;

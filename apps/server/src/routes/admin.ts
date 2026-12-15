@@ -18,6 +18,7 @@ import { processLogo } from '../lib/images.js';
 import { isPermission, PERMISSIONS, PERMISSION_KEYS } from '../lib/permissions.js';
 import {
   brandingSchema,
+  contactSchema,
   getSetting,
   modulesSchema,
   planningSchema,
@@ -188,13 +189,14 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/admin/settings', async (req) => {
     requireAdmin(req);
-    const [branding, modules, planning, userDefaults] = await Promise.all([
+    const [branding, modules, planning, contact, userDefaults] = await Promise.all([
       getSetting(db, 'branding'),
       getSetting(db, 'modules'),
       getSetting(db, 'planning'),
+      getSetting(db, 'contact'),
       getSetting(db, 'userDefaults'),
     ]);
-    return { branding, modules, planning, userDefaults };
+    return { branding, modules, planning, contact, userDefaults };
   });
 
   app.put('/api/admin/settings/modules', async (req) => {
@@ -205,6 +207,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: Ctx) {
   app.put('/api/admin/settings/planning', async (req) => {
     requireAdmin(req);
     return setSetting(db, 'planning', parse(planningSchema, req.body));
+  });
+
+  app.put('/api/admin/settings/contact', async (req) => {
+    requireAdmin(req);
+    await setSetting(db, 'contact', parse(contactSchema, req.body));
+    return { ok: true };
   });
 
   app.put('/api/admin/settings/user-defaults', async (req) => {

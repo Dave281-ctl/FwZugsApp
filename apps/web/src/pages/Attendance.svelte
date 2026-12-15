@@ -131,7 +131,7 @@
         {#each groups as g (g.title)}
           {#if g.people.length > 0}<span>{g.title} <b>{g.present}/{g.expected}</b></span>{/if}
         {/each}
-        {#if list.visitors.length > 0}<span>Besucher <b>{visitors}</b></span>{/if}
+        {#if list.visitors.length > 0}<span>Gäste <b>{visitors}</b></span>{/if}
         <span>Total <b>{total}</b></span>
       </p>
     </div>
@@ -172,7 +172,7 @@
       {/if}
     {/each}
 
-    <h2 class="section-title">Besucher</h2>
+    <h2 class="section-title">Gäste</h2>
     <div class="card">
       {#each list.visitors as v (v.id)}
         <div class="list-item visitor">
@@ -193,8 +193,8 @@
       <form class="list-item" onsubmit={addVisitor}>
         <input
           class="quick"
-          aria-label="Name des Besuchers"
-          placeholder="Besucher hinzufügen"
+          aria-label="Name des Gastes"
+          placeholder="Gast hinzufügen"
           maxlength="80"
           enterkeyhint="done"
           bind:value={visitor}
