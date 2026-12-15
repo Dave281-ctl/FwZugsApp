@@ -3,7 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
-  import { displayName } from '../lib/state.svelte';
+  import { app, displayName } from '../lib/state.svelte';
   import type { Person } from '../lib/types';
 
   /** Admin view: also shows deactivated persons and opens the edit page. */
@@ -36,10 +36,7 @@
     );
   });
 
-  const subline = (p: Person) =>
-    [p.specialization, p.drivingLicense && `Fahrberechtigung: ${p.drivingLicense}`]
-      .filter(Boolean)
-      .join(' · ');
+  const subline = (p: Person) => [p.specialization, p.drivingLicense].filter(Boolean).join(' · ');
 </script>
 
 <div class="page">
@@ -83,7 +80,7 @@
               </span>
             </span>
           </a>
-          {#if p.phone && !admin}
+          {#if p.phone && !admin && app.config?.contact.call}
             <a
               class="icon-btn filled"
               href="tel:{p.phone.replace(/[^+0-9]/g, '')}"

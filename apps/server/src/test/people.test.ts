@@ -151,6 +151,20 @@ describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
     expect((await t.get('/api/admin/devices', kaderCookie)).statusCode).toBe(403);
   });
 
+  it('Admin wählt die Buttons bei den Kontaktinfos für alle', async () => {
+    const { adminCookie, kaderCookie } = await setup();
+    const buttons = async () =>
+      ((await t.get('/api/config', kaderCookie)).json() as { contact: object }).contact;
+    const all = { call: true, sms: true, direct: true, mention: true };
+    expect(await buttons()).toEqual(all);
+    const url = '/api/admin/settings/contact';
+    const next = { ...all, sms: false, mention: false };
+    expect((await t.send('PUT', url, next, kaderCookie)).statusCode).toBe(403);
+    expect((await t.send('PUT', url, next, adminCookie)).statusCode).toBe(200);
+    expect(await buttons()).toEqual(next);
+    await t.send('PUT', url, all, adminCookie);
+  });
+
   it('Dienstgrad in Gebrauch lässt sich nicht löschen', async () => {
     const { adminCookie } = await setup();
     const sdt = await t.rank('Sdt');

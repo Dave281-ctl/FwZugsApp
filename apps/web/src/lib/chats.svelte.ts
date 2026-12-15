@@ -9,6 +9,22 @@ export const chats = $state<{ list: ChatItem[]; loaded: boolean }>({ list: [], l
 /** Unsent text per chat, kept while the app is open. */
 export const drafts: Record<string, string> = {};
 
+/** Chat whose input gets the focus once, after a mention was prepared. */
+let focusIn: string | null = null;
+
+/** Puts «@Name» into the input of a chat, behind what is already written there. */
+export function startMention(chatId: string, name: string) {
+  const text = drafts[chatId]?.trimEnd();
+  drafts[chatId] = `${text ? `${text} ` : ''}@${name} `;
+  focusIn = chatId;
+}
+
+export function takeFocus(chatId: string): boolean {
+  const wanted = focusIn === chatId;
+  focusIn = null;
+  return wanted;
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 export async function loadChats() {

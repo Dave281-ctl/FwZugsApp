@@ -20,9 +20,10 @@ export function registerBrandingRoutes(app: FastifyInstance, ctx: Ctx, version: 
   const brandingDir = join(config.UPLOAD_DIR, 'branding');
 
   app.get('/api/config', async (_req, reply) => {
-    const [branding, modules] = await Promise.all([
+    const [branding, modules, contact] = await Promise.all([
       getSetting(db, 'branding'),
       getSetting(db, 'modules'),
+      getSetting(db, 'contact'),
     ]);
     reply.header('Cache-Control', 'no-cache');
     return {
@@ -34,6 +35,7 @@ export function registerBrandingRoutes(app: FastifyInstance, ctx: Ctx, version: 
         logoUrl: `/icons/logo.png?v=${branding.version}`,
       },
       modules,
+      contact,
       maxUploadMb: ctx.config.MAX_UPLOAD_MB,
     };
   });

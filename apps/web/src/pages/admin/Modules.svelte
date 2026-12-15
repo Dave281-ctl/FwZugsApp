@@ -4,18 +4,23 @@
   import { api, errorMessage } from '../../lib/api';
   import { loadConfig } from '../../lib/state.svelte';
   import { showToast } from '../../lib/toast.svelte';
-  import type { ListSettings, Modules, Theme } from '../../lib/types';
+  import SwitchRow from '../../components/SwitchRow.svelte';
+  import type { ContactButtons, ListSettings, Modules, Theme } from '../../lib/types';
 
   let modules = $state<Modules | null>(null);
+  let contact = $state<ContactButtons | null>(null);
   let defaults = $state<{ theme: Theme; list: ListSettings } | null>(null);
 
   $effect(() => {
     api
-      .get<{ modules: Modules; userDefaults: { theme: Theme; list: ListSettings } }>(
-        '/api/admin/settings',
-      )
+      .get<{
+        modules: Modules;
+        contact: ContactButtons;
+        userDefaults: { theme: Theme; list: ListSettings };
+      }>('/api/admin/settings')
       .then((s) => {
         modules = s.modules;
+        contact = s.contact;
         defaults = s.userDefaults;
       });
   });
@@ -44,6 +49,15 @@
     }
   }
 
+  async function saveContact() {
+    try {
+      await api.put('/api/admin/settings/contact', contact);
+      await loadConfig();
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
+  }
+
   async function saveDefaults() {
     try {
       await api.put('/api/admin/settings/user-defaults', defaults);
@@ -62,7 +76,7 @@
 <div class="page">
   <TopBar title="Module und Standards" back="/admin" />
 
-  {#if modules && defaults}
+  {#if modules && contact && defaults}
     <h2 class="section-title">Module</h2>
     <div class="card">
       {#each labels as [key, label, hint] (key)}
@@ -86,6 +100,25 @@
         sehen nur die Mitglieder.
       {/if}
     </p>
+
+    <h2 class="section-title">Buttons bei den Kontaktinfos</h2>
+    <div class="card">
+      <SwitchRow label="Anrufen" bind:checked={contact.call} onchange={saveContact} />
+      <SwitchRow label="SMS" bind:checked={contact.sms} onchange={saveContact} />
+      <SwitchRow
+        label="Direktnachricht"
+        hint="Öffnet den Einzelchat"
+        bind:checked={contact.direct}
+        onchange={saveContact}
+      />
+      <SwitchRow
+        label="Im Zug-Chat erwähnen"
+        hint="Öffnet den Zug-Chat mit @Name"
+        bind:checked={contact.mention}
+        onchange={saveContact}
+      />
+    </div>
+    <p class="hint content">Gilt für alle. Die letzten zwei brauchen das Modul Chat.</p>
 
     <h2 class="section-title">Standard für neue Benutzer</h2>
     <div class="card padded">

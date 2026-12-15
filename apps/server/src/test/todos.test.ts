@@ -17,6 +17,7 @@ interface Todo {
 interface Detail {
   todos: { canManage: boolean; list: Todo[] } | null;
   attendance: boolean;
+  visitors: number | null;
 }
 interface List {
   title: string;
@@ -263,6 +264,8 @@ describe.skipIf(!TEST_DB_URL)('ToDos und Präsenzliste', () => {
     const add = { name: 'Gast', round: 'start' };
     expect(await status(t.post(`${url}/visitors`, add, s.sdt.cookie))).toBe(404);
     expect(await status(t.post(`${url}/visitors`, add, s.kader.cookie))).toBe(200);
+    // Everyone sees how many, but not who
+    expect((await detail(id, s.sdt.cookie)).visitors).toBe(1);
 
     const undated = await event({
       date: null,

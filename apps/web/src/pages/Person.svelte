@@ -3,6 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
+  import { chats, startMention } from '../lib/chats.svelte';
   import { navigate } from '../lib/router.svelte';
   import { formatDateTime, formatFieldDate } from '../lib/format';
   import { app, can, displayName } from '../lib/state.svelte';
@@ -31,6 +32,19 @@
     } catch (err) {
       showToast(errorMessage(err), 'error');
     }
+  }
+
+  const buttons = $derived(app.config?.contact);
+  /** Chats are for others who are still there. */
+  const reachable = $derived(
+    Boolean(app.config?.modules.chat && person?.isActive && id !== app.me?.id),
+  );
+  const zugChat = $derived(chats.list.find((c) => c.type === 'zug'));
+
+  function mention() {
+    if (!person || !zugChat) return;
+    startMention(zugChat.id, displayName(person));
+    navigate(`/chats/${zugChat.id}`);
   }
 
   const loadNote = async () => (note = await api.get<Note>(`/api/people/${id}/kader-note`));
@@ -94,14 +108,25 @@
 
     <div class="actions">
       {#if person.phone}
-        <a class="btn btn-primary" href="tel:{tel(person.phone)}">
-          <Icon name="phone" size={20} /> Anrufen
-        </a>
-        <a class="btn btn-outline" href="sms:{tel(person.phone)}">SMS</a>
+        {#if buttons?.call}
+          <a class="btn btn-primary" href="tel:{tel(person.phone)}">
+            <Icon name="phone" size={20} /> Anrufen
+          </a>
+        {/if}
+        {#if buttons?.sms}
+          <a class="btn btn-outline" href="sms:{tel(person.phone)}">
+            <Icon name="sms" size={20} /> SMS
+          </a>
+        {/if}
       {/if}
-      {#if app.config?.modules.chat && person.isActive && id !== app.me?.id}
+      {#if reachable && buttons?.direct}
         <button class="btn btn-outline" onclick={writeTo}>
-          <Icon name="chat" size={20} /> Chat
+          <Icon name="chat" size={20} /> Direktnachricht
+        </button>
+      {/if}
+      {#if reachable && buttons?.mention && zugChat}
+        <button class="btn btn-outline" onclick={mention}>
+          <Icon name="mention" size={20} /> Im Zug-Chat
         </button>
       {/if}
     </div>
@@ -197,9 +222,18 @@
   }
 
   .actions {
-    display: flex;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
     margin: 0 16px 16px;
+  }
+
+  .actions .btn {
+    padding-inline: 8px;
+  }
+
+  /* An odd last one fills the row */
+  .actions .btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 </style>
