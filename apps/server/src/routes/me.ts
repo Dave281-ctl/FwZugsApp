@@ -5,6 +5,7 @@ import { clearSessionCookie, requireUser } from '../auth/session.js';
 import type { Ctx } from '../context.js';
 import { sessions, userSettings } from '../db/schema.js';
 import { HttpError, parse } from '../lib/http.js';
+import { getSetting, listSettingsSchema } from '../lib/settings.js';
 
 export function deviceDto(row: typeof sessions.$inferSelect, currentSessionId?: string) {
   return {
@@ -23,13 +24,20 @@ export function registerMeRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.put('/api/me/settings', async (req) => {
     const user = requireUser(req);
-    const body = parse(z.object({ theme: z.enum(['dark', 'light', 'system']) }), req.body);
+    const body = parse(
+      z.object({
+        theme: z.enum(['dark', 'light', 'system']).optional(),
+        list: listSettingsSchema.optional(),
+      }),
+      req.body,
+    );
+    const defaults = await getSetting(db, 'userDefaults');
     await db
       .insert(userSettings)
-      .values({ userId: user.id, theme: body.theme })
+      .values({ userId: user.id, theme: body.theme ?? defaults.theme, list: body.list })
       .onConflictDoUpdate({
         target: userSettings.userId,
-        set: { theme: body.theme, updatedAt: sql`now()` },
+        set: { ...body, updatedAt: sql`now()` },
       });
     return { ok: true };
   });

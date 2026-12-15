@@ -5,7 +5,7 @@
   import { goBack } from '../lib/router.svelte';
   import { app, displayName, loadMe } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
-  import type { EditableField, Group, Person, Rank } from '../lib/types';
+  import type { CustomField, EditableField, FieldValue, Group, Person, Rank } from '../lib/types';
 
   /** onboarding: first login without complete profile (no back button, own rank allowed for admins). */
   let { id, onboarding = false }: { id: string; onboarding?: boolean } = $props();
@@ -27,6 +27,10 @@
     isAdmin: false,
     isActive: true,
   });
+
+  // Custom fields (plan 10.1)
+  let fields = $state<CustomField[]>([]);
+  let values = $state<Record<string, FieldValue>>({});
 
   // Admin: individual permissions (plan 3.2)
   let catalog = $state<{ key: string; label: string }[]>([]);
@@ -53,10 +57,18 @@
           isAdmin: p.isAdmin,
           isActive: p.isActive,
         };
-        if (app.me?.isAdmin && !onboarding) loadGrants();
+        if (onboarding) return;
+        if (app.me?.isAdmin) loadGrants();
+        loadFields();
       })
       .catch((err: unknown) => (error = errorMessage(err)));
   });
+
+  async function loadFields() {
+    const list = await api.get<CustomField[]>(`/api/people/${id}/custom-fields`);
+    values = Object.fromEntries(list.map((f) => [f.id, f.value]));
+    fields = list;
+  }
 
   async function loadGrants() {
     const [perms, user] = await Promise.all([
@@ -86,6 +98,7 @@
     }
     try {
       await api.patch(`/api/people/${id}`, body);
+      if (fields.length > 0) await api.put(`/api/people/${id}/custom-fields`, { values });
       if (app.me?.isAdmin && catalog.length > 0 && !onboarding) {
         await api.put(`/api/admin/users/${id}/permissions`, { permissions: grants });
       }
@@ -223,6 +236,29 @@
           />
           {#if !can('email')}<p class="hint">Die E-Mail-Adresse ändert nur ein Admin.</p>{/if}
         </label>
+        {#each fields as f (f.id)}
+          <label class="field">
+            <span>{f.name}</span>
+            {#if f.type === 'boolean'}
+              <select class="input" bind:value={values[f.id]}>
+                <option value={null}>–</option>
+                <option value={true}>Ja</option>
+                <option value={false}>Nein</option>
+              </select>
+            {:else if f.type === 'select'}
+              <select class="input" bind:value={values[f.id]}>
+                <option value={null}>–</option>
+                {#each f.options as o (o)}<option value={o}>{o}</option>{/each}
+              </select>
+            {:else if f.type === 'number'}
+              <input class="input" type="number" step="any" bind:value={values[f.id]} />
+            {:else if f.type === 'date'}
+              <input class="input" type="date" bind:value={values[f.id]} />
+            {:else}
+              <input class="input" maxlength="500" bind:value={values[f.id]} />
+            {/if}
+          </label>
+        {/each}
       </div>
 
       {#if can('group') && !onboarding}

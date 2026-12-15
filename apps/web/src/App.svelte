@@ -5,9 +5,15 @@
   import { match, navigate, route, startRouter } from './lib/router.svelte';
   import { app, loadConfig, loadMe } from './lib/state.svelte';
   import { showToast } from './lib/toast.svelte';
+  import Calendar from './pages/Calendar.svelte';
   import Devices from './pages/Devices.svelte';
+  import EventDetail from './pages/EventDetail.svelte';
+  import EventEdit from './pages/EventEdit.svelte';
+  import Events from './pages/Events.svelte';
+  import Ical from './pages/Ical.svelte';
   import Invitations from './pages/Invitations.svelte';
   import Invite from './pages/Invite.svelte';
+  import ListSettings from './pages/ListSettings.svelte';
   import Login from './pages/Login.svelte';
   import Me from './pages/Me.svelte';
   import People from './pages/People.svelte';
@@ -17,7 +23,10 @@
   import Admin from './pages/admin/Admin.svelte';
   import AdminDevices from './pages/admin/AdminDevices.svelte';
   import Branding from './pages/admin/Branding.svelte';
+  import Categories from './pages/admin/Categories.svelte';
+  import CustomFields from './pages/admin/CustomFields.svelte';
   import Modules from './pages/admin/Modules.svelte';
+  import NotesLog from './pages/admin/NotesLog.svelte';
   import Order from './pages/admin/Order.svelte';
   import Permissions from './pages/admin/Permissions.svelte';
   import Ranks from './pages/admin/Ranks.svelte';
@@ -57,11 +66,19 @@
 {:else}
   {@const person = match<'id'>('/personen/:id')}
   {@const personEdit = match<'id'>('/personen/:id/bearbeiten')}
+  {@const eventEdit = match<'id'>('/termine/:id/bearbeiten')}
+  {@const event = match<'id'>('/termine/:id')}
   {#key route.path}
     {#if route.path === '/termine'}
-      <Placeholder title="Termine" text="Hier erscheinen bald deine Termine und ToDos." />
+      <Events />
+    {:else if route.path === '/termine/neu'}
+      <EventEdit />
+    {:else if eventEdit}
+      <EventEdit id={eventEdit.id} />
+    {:else if event}
+      <EventDetail id={event.id} />
     {:else if route.path === '/kalender'}
-      <Placeholder title="Kalender" text="Der Kalender folgt im nächsten Schritt." />
+      <Calendar />
     {:else if route.path === '/chats' && app.config?.modules.chat}
       <Placeholder title="Chats" text="Die Chats folgen in einem späteren Schritt." />
     {:else if route.path === '/personen'}
@@ -74,6 +91,10 @@
       <Me />
     {:else if route.path === '/ich/geraete'}
       <Devices />
+    {:else if route.path === '/ich/terminliste'}
+      <ListSettings />
+    {:else if route.path === '/ich/kalender-abo'}
+      <Ical />
     {:else if route.path === '/einladen'}
       <Invitations />
     {:else if route.path === '/admin'}
@@ -84,6 +105,12 @@
       <Order />
     {:else if route.path === '/admin/dienstgrade'}
       <Ranks />
+    {:else if route.path === '/admin/kategorien'}
+      <Categories />
+    {:else if route.path === '/admin/zusatzfelder'}
+      <CustomFields />
+    {:else if route.path === '/admin/bemerkungen'}
+      <NotesLog />
     {:else if route.path === '/admin/rechte'}
       <Permissions />
     {:else if route.path === '/admin/module'}

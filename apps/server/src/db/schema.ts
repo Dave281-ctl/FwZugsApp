@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
+  date,
   index,
   integer,
   jsonb,
@@ -8,6 +10,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -56,12 +59,26 @@ export const users = pgTable(
 );
 
 export type Theme = 'dark' | 'light' | 'system';
+export type IcalEvents = 'none' | 'unofficial' | 'all';
+export interface ListSettings {
+  avatars: boolean;
+  subtitle: boolean;
+  location: boolean;
+  status: boolean;
+}
 
 export const userSettings = pgTable('user_settings', {
   userId: uuid('user_id')
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
   theme: text('theme').$type<Theme>().notNull().default('dark'),
+  /** What the event list shows (plan 5.2); null = defaults of the admin. */
+  list: jsonb('list').$type<ListSettings>(),
+  /** Calendar subscription (plan 5.4): 0 = off, increased to invalidate the old link. */
+  icalVersion: integer('ical_version').notNull().default(0),
+  icalEnabled: boolean('ical_enabled').notNull().default(false),
+  icalEvents: text('ical_events').$type<IcalEvents>().notNull().default('unofficial'),
+  icalTodos: boolean('ical_todos').notNull().default(true),
   updatedAt: updatedAt(),
 });
 
@@ -159,4 +176,143 @@ export const auditLog = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('audit_log_created_idx').on(t.createdAt)],
+);
+
+// --- Events (plan 5.2–5.4) ---
+
+export const eventCategories = pgTable('event_categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  official: boolean('official').notNull().default(true),
+  color: text('color').notNull(),
+  /** Key of the built-in icon library (web app). */
+  icon: text('icon').notNull().default('star'),
+  /** Own icon: file name below UPLOAD_DIR/category-icons, wins over `icon`. */
+  iconFile: text('icon_file'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: createdAt(),
+});
+
+/**
+ * Dates and times are stored as local values (time zone of the app), so an exercise
+ * at 19:30 stays at 19:30 when daylight saving time changes.
+ */
+export const events = pgTable(
+  'events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => eventCategories.id, { onDelete: 'restrict' }),
+    title: text('title').notNull(),
+    subtitle: text('subtitle'),
+    location: text('location'),
+    date: date('date'),
+    endDate: date('end_date'),
+    startTime: time('start_time'),
+    endTime: time('end_time'),
+    /** Only for events without a date. */
+    relevantFrom: date('relevant_from'),
+    relevantUntil: date('relevant_until'),
+    /** Whole groups are invited dynamically: people who join later are included. */
+    inviteKader: boolean('invite_kader').notNull().default(false),
+    inviteMannschaft: boolean('invite_mannschaft').notNull().default(false),
+    kaderNotes: text('kader_notes'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('events_date_idx').on(t.date),
+    check(
+      'events_date_or_relevant',
+      sql`${t.date} is not null or (${t.relevantFrom} is not null and ${t.relevantUntil} is not null)`,
+    ),
+  ],
+);
+
+export const inclusionEnum = pgEnum('participant_inclusion', ['group', 'in', 'out']);
+export const statusEnum = pgEnum('participant_status', ['offen', 'dabei', 'abgemeldet']);
+export type ParticipantStatus = (typeof statusEnum.enumValues)[number];
+
+/** Only deviations from the invited groups and answers; see lib/events.ts. */
+export const eventParticipants = pgTable(
+  'event_participants',
+  {
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    inclusion: inclusionEnum('inclusion').notNull().default('group'),
+    status: statusEnum('status').notNull().default('offen'),
+    /** Termin-Kader (plan 3.1): counts as Kader for this event only. */
+    eventKader: boolean('event_kader').notNull().default(false),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.eventId, t.userId] }),
+    index('event_participants_user_idx').on(t.userId),
+  ],
+);
+
+// --- Custom person fields (plan 10.1) and Kader notes (plan 3.3) ---
+
+export const fieldTypeEnum = pgEnum('custom_field_type', [
+  'text',
+  'number',
+  'date',
+  'boolean',
+  'select',
+]);
+export const visibilityEnum = pgEnum('custom_field_visibility', ['all', 'kader', 'admin']);
+
+export const customFields = pgTable('user_custom_fields', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  type: fieldTypeEnum('type').notNull(),
+  options: jsonb('options').$type<string[]>().notNull().default([]),
+  visibility: visibilityEnum('visibility').notNull().default('all'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const customFieldValues = pgTable(
+  'custom_field_values',
+  {
+    fieldId: uuid('field_id')
+      .notNull()
+      .references(() => customFields.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    value: jsonb('value').$type<string | number | boolean>().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.fieldId, t.userId] })],
+);
+
+export const kaderNotes = pgTable('kader_notes', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  text: text('text').notNull(),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: updatedAt(),
+});
+
+export const kaderNotesLog = pgTable(
+  'kader_notes_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    oldValue: text('old_value').notNull(),
+    newValue: text('new_value').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('kader_notes_log_user_idx').on(t.userId, t.createdAt)],
 );

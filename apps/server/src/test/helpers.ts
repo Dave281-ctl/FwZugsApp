@@ -54,7 +54,7 @@ export async function createTestContext({ rateLimit = false } = {}) {
   async function reset() {
     mails.length = 0;
     await db.execute(
-      sql`truncate users, sessions, login_codes, invitations, user_permissions, user_settings, settings, audit_log cascade`,
+      sql`truncate users, sessions, login_codes, invitations, user_permissions, user_settings, settings, audit_log, user_custom_fields, events cascade`,
     );
     await db.delete(groupPermissions);
     await db.insert(groupPermissions).values(DEFAULT_MATRIX);

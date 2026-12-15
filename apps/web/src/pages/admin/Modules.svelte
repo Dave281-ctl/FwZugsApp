@@ -1,19 +1,22 @@
 <script lang="ts">
+  import ListSettingsCard from '../../components/ListSettingsCard.svelte';
   import TopBar from '../../components/TopBar.svelte';
   import { api, errorMessage } from '../../lib/api';
   import { loadConfig } from '../../lib/state.svelte';
   import { showToast } from '../../lib/toast.svelte';
-  import type { Modules, Theme } from '../../lib/types';
+  import type { ListSettings, Modules, Theme } from '../../lib/types';
 
   let modules = $state<Modules | null>(null);
-  let theme = $state<Theme>('dark');
+  let defaults = $state<{ theme: Theme; list: ListSettings } | null>(null);
 
   $effect(() => {
     api
-      .get<{ modules: Modules; userDefaults: { theme: Theme } }>('/api/admin/settings')
+      .get<{ modules: Modules; userDefaults: { theme: Theme; list: ListSettings } }>(
+        '/api/admin/settings',
+      )
       .then((s) => {
         modules = s.modules;
-        theme = s.userDefaults.theme;
+        defaults = s.userDefaults;
       });
   });
 
@@ -33,16 +36,25 @@
     }
   }
 
-  async function saveTheme(value: Theme) {
-    theme = value;
-    await api.put('/api/admin/settings/user-defaults', { theme });
+  async function saveDefaults() {
+    try {
+      await api.put('/api/admin/settings/user-defaults', defaults);
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
+  }
+
+  function setTheme(value: Theme) {
+    if (!defaults) return;
+    defaults.theme = value;
+    saveDefaults();
   }
 </script>
 
 <div class="page">
   <TopBar title="Module und Standards" back="/admin" />
 
-  {#if modules}
+  {#if modules && defaults}
     <h2 class="section-title">Module</h2>
     <div class="card">
       {#each labels as [key, label, hint] (key)}
@@ -68,11 +80,13 @@
       <span class="muted">Darstellung</span>
       <div class="segmented">
         {#each [['dark', 'Dunkel'], ['light', 'Hell'], ['system', 'Wie System']] as [value, label] (value)}
-          <button class:active={theme === value} onclick={() => saveTheme(value as Theme)}>
+          <button class:active={defaults.theme === value} onclick={() => setTheme(value as Theme)}>
             {label}
           </button>
         {/each}
       </div>
     </div>
+    <h2 class="section-title">Terminliste für neue Benutzer</h2>
+    <ListSettingsCard bind:list={defaults.list} onchange={saveDefaults} />
   {/if}
 </div>

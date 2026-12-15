@@ -44,6 +44,13 @@
   <div class="card">
     <ListLink href="/personen/{me.id}/bearbeiten" icon="edit" label="Profil bearbeiten" />
     <ListLink href="/ich/geraete" icon="devices" label="Geräte" hint="Wo du angemeldet bist" />
+    <ListLink href="/ich/terminliste" icon="list" label="Darstellung Terminliste" />
+    <ListLink
+      href="/ich/kalender-abo"
+      icon="calendar"
+      label="Kalender-Abo"
+      hint="Deine Termine im Kalender des Natels"
+    />
   </div>
 
   <h2 class="section-title">Darstellung</h2>
