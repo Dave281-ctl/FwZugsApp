@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAdmin, requirePermission, requireUser, type AuthUser } from '../auth/session.js';
@@ -55,11 +55,7 @@ export async function chatStats(
   const { db } = ctx;
   if (ids.length === 0) return new Map();
   const member = and(eq(chatMembers.chatId, messages.chatId), eq(chatMembers.userId, viewer.id));
-  // Messages from before joining a group do not exist for this person
-  const readable = and(
-    inArray(messages.chatId, ids),
-    or(isNull(chatMembers.joinedAt), sql`${messages.createdAt} >= ${chatMembers.joinedAt}`),
-  );
+  const readable = inArray(messages.chatId, ids);
   const [last, counts] = await Promise.all([
     db
       .selectDistinctOn([messages.chatId], {
@@ -74,7 +70,6 @@ export async function chatStats(
         files: sql<number>`(select count(*)::int from ${attachments} where ${attachments.messageId} = ${messages.id})`,
       })
       .from(messages)
-      .leftJoin(chatMembers, member)
       .leftJoin(users, eq(users.id, messages.authorId))
       .where(readable)
       .orderBy(messages.chatId, desc(messages.seq)),
@@ -126,12 +121,12 @@ export async function chatStats(
   );
 }
 
-/** New persons do not start with hundreds of unread messages. */
+/** Whoever joins (the Zug or a group) can read everything, but does not start with hundreds unread. */
 const isUnread = (viewer: AuthUser) => sql`(
   ${messages.deletedAt} is null
   and ${messages.authorId} is distinct from ${viewer.id}
   and ${messages.seq} > coalesce(${chatReads.lastReadSeq}, 0)
-  and (${chatReads.lastReadSeq} is not null or ${messages.createdAt} > me_since)
+  and (${chatReads.lastReadSeq} is not null or ${messages.createdAt} >= coalesce(${chatMembers.joinedAt}, me_since))
 )`;
 
 export function registerChatRoutes(app: FastifyInstance, ctx: Ctx, live: Live) {

@@ -245,21 +245,24 @@ describe.skipIf(!TEST_DB_URL)('Chat und Suche', () => {
     expect(gone.statusCode).toBe(400);
   });
 
-  it('Gruppe: später Dazugekommene sehen nichts von früher', async () => {
+  it('Gruppe: später Dazugekommene sehen auch alles von früher', async () => {
     const id = await group(s.sdt.cookie, [s.gfr.id]);
-    const old = await say(id, s.sdt.cookie, 'geheime Überraschung');
+    const old = await say(id, s.sdt.cookie, 'alte Überraschung');
     expect((await t.get(`/api/chats/${id}`, s.kader.cookie)).statusCode).toBe(404);
     await ok(t.post(`/api/chats/${id}/members`, { userIds: [s.kader.id] }, s.gfr.cookie));
+    const unread = async () => (await list(s.kader.cookie)).find((c) => c.id === id)?.unread;
+    expect(await unread()).toBe(0);
     await say(id, s.sdt.cookie, { text: 'neu', replyToId: old.id });
+    expect(await unread()).toBe(1);
 
     const seen = (await read(id, s.kader.cookie)).messages;
-    expect(seen.map((m) => m.text)).toEqual(['neu']);
-    expect(seen[0]?.replyTo).toMatchObject({ text: '', hidden: true });
-    expect((await t.get(`/api/messages/${old.id}`, s.kader.cookie)).statusCode).toBe(404);
+    expect(seen.map((m) => m.text)).toEqual(['alte Überraschung', 'neu']);
+    expect(seen[1]?.replyTo).toMatchObject({ text: 'alte Überraschung' });
+    expect((await t.get(`/api/messages/${old.id}`, s.kader.cookie)).statusCode).toBe(200);
     const found = await ok<{ messages: unknown[] }>(
       t.get('/api/search?q=Überraschung', s.kader.cookie),
     );
-    expect(found.messages).toHaveLength(0);
+    expect(found.messages).toHaveLength(1);
   });
 
   it('Gruppe: entfernen nur durch Besitzer, Verlassen, leere Gruppe verschwindet', async () => {

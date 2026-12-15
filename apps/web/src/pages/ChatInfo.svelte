@@ -39,7 +39,7 @@
           ? 'Hier lesen das Kader und das Termin-Kader mit.'
           : 'Hier lesen alle mit, die den Termin sehen.';
       case 'group':
-        return 'Nur die Mitglieder lesen mit. Wer später dazukommt, sieht keine älteren Nachrichten.';
+        return 'Nur die Mitglieder lesen mit. Wer später dazukommt, sieht auch die alten Nachrichten.';
       default:
         return 'Nur ihr zwei lest hier mit.';
     }

@@ -368,7 +368,7 @@ export const chatMembers = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** Earlier messages stay hidden, as known from WhatsApp. */
+    /** Earlier messages are readable, but do not count as unread. */
     joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

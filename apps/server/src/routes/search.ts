@@ -120,15 +120,6 @@ export function registerSearchRoutes(app: FastifyInstance, ctx: Ctx) {
               matches(messages.text, words),
               sql`exists (select 1 from ${attachments} where ${attachments.messageId} = ${messages.id} and ${matches(attachments.name, words)})`,
             ),
-            // Groups: nothing from before joining
-            or(
-              ...[...access.values()].map((a) =>
-                and(
-                  eq(messages.chatId, a.chat.id),
-                  a.since ? sql`${messages.createdAt} >= ${a.since.toISOString()}` : undefined,
-                ),
-              ),
-            ),
           ),
         )
         .orderBy(desc(messages.seq))

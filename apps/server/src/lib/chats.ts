@@ -25,8 +25,6 @@ export type Viewer = Pick<AuthUser, 'id' | 'group' | 'isAdmin' | 'permissions'>;
 
 export interface ChatAccess {
   chat: ChatRow;
-  /** Groups: only messages from this moment on (joined later). */
-  since: Date | null;
   /** Threads only. */
   event: LoadedEvent | null;
   parentType: 'zug' | 'kader' | null;
@@ -69,7 +67,7 @@ export async function accessibleChats(
 
   const result = new Map<string, ChatAccess>();
   for (const chat of candidates) {
-    const base = { chat, since: null, event: null, parentType: null };
+    const base = { chat, event: null, parentType: null };
     switch (chat.type) {
       case 'zug':
         result.set(chat.id, base);
@@ -79,8 +77,7 @@ export async function accessibleChats(
         break;
       case 'group':
       case 'direct': {
-        const member = mine.find((m) => m.chatId === chat.id);
-        if (member) result.set(chat.id, { ...base, since: member.joinedAt });
+        if (mine.some((m) => m.chatId === chat.id)) result.set(chat.id, base);
         break;
       }
       case 'thread': {

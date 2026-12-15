@@ -44,13 +44,8 @@ export function eventCardDto(e: LoadedEvent) {
   };
 }
 
-/** Everything the app shows for these messages. `since`: see ChatAccess. */
-export async function messageDtos(
-  ctx: Ctx,
-  viewer: AuthUser,
-  rows: MessageRow[],
-  since: Date | null,
-) {
+/** Everything the app shows for these messages. */
+export async function messageDtos(ctx: Ctx, viewer: AuthUser, rows: MessageRow[]) {
   if (rows.length === 0) return [];
   const { db, config } = ctx;
   const ids = rows.map((r) => r.id);
@@ -102,17 +97,15 @@ export async function messageDtos(
     };
 
     const q = quoted.find((x) => x.id === m.replyToId);
-    const hidden = q && since !== null && q.createdAt < since;
     const replyTo = q
       ? {
           id: q.id,
           seq: q.seq,
-          author: hidden ? null : person(q.authorId),
-          text: hidden ? '' : q.text.slice(0, 200),
+          author: person(q.authorId),
+          text: q.text.slice(0, 200),
           kind: q.kind,
-          files: hidden ? 0 : files.filter((f) => f.messageId === q.id).length,
+          files: files.filter((f) => f.messageId === q.id).length,
           deleted: q.deletedAt !== null,
-          hidden: Boolean(hidden),
         }
       : null;
 
