@@ -34,6 +34,21 @@ Installierbare WebApp (PWA) für einen Feuerwehrzug: Termine, Chat, Dokumente un
 
 Eine ausführliche Anleitung folgt.
 
+### Wenn die App nicht startet
+
+Das Protokoll des Containers `fwzugsapp-app` nennt den Grund.
+
+**«Die Datenbank lehnt die Anmeldung ab» (28P01):** Postgres übernimmt Benutzer, Passwort und Datenbankname nur beim allerersten Start, solange `data/postgres` leer ist. Wer sie später in der `.env` ändert, ändert nur die App. Es gibt zwei Wege:
+
+- **Neue Installation ohne Daten:** Projekt stoppen, den **Inhalt** von `data/postgres` löschen und das Projekt neu erstellen. Dabei gehen alle Daten der App verloren.
+- **Daten behalten:** das Passwort in der Datenbank auf den Wert aus der `.env` setzen. Per SSH (Benutzer, Datenbank und Passwort anpassen):
+
+  ```sh
+  sudo docker exec -it fwzugsapp-db psql -U fwzugsapp -d fwzugsapp -c "ALTER USER fwzugsapp PASSWORD 'passwort-aus-der-env'"
+  ```
+
+**«Die Datenbank ist nicht erreichbar»:** Im Container Manager prüfen, ob `fwzugsapp-db` läuft, und dessen Protokoll ansehen.
+
 Der Auto-Updater (`updater`, `socket-proxy`) kommt mit Meilenstein M7. Bis dahin ist er über das Compose-Profil `updater` abgeschaltet.
 
 ## Entwicklung

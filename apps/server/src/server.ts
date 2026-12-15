@@ -5,6 +5,7 @@ import pino from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createDb } from './db/client.js';
+import { describeStartError } from './db/errors.js';
 import { ensureInitialAdmin } from './db/initialAdmin.js';
 import { runMigrations } from './db/migrate.js';
 import { createMailer } from './lib/mailer.js';
@@ -55,6 +56,6 @@ async function main() {
 }
 
 main().catch((err: unknown) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(describeStartError(err));
   process.exit(1);
 });
