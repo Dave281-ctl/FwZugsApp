@@ -5,10 +5,11 @@
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
   import { formatDay, formatWhen, localToday } from '../lib/format';
-  import { goBack } from '../lib/router.svelte';
+  import { onLive } from '../lib/live';
+  import { goBack, navigate } from '../lib/router.svelte';
   import { app, displayName } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
-  import type { EventDetail, Status } from '../lib/types';
+  import type { EventDetail, EventThread, Status } from '../lib/types';
 
   let { id }: { id: string } = $props();
 
@@ -19,6 +20,32 @@
   let editingNotes = $state(false);
 
   const today = localToday();
+
+  // --- Discussion (plan 5.3). A thread only exists once someone has opened it. ---
+
+  let threads = $state<EventThread[]>([]);
+
+  const loadThreads = async () =>
+    (threads = await api.get<EventThread[]>(`/api/events/${id}/threads`));
+
+  $effect(() => {
+    if (!app.config?.modules.chat) return;
+    loadThreads().catch(() => {});
+    return onLive((e) => {
+      if (e.type === 'message' || e.type === 'resync') loadThreads().catch(() => {});
+    });
+  });
+
+  async function openThread(t: EventThread) {
+    try {
+      const chat = t.id
+        ? { id: t.id }
+        : await api.post<{ id: string }>(`/api/events/${id}/threads`, { kind: t.kind });
+      navigate(`/chats/${chat.id}`);
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
+  }
 
   async function load() {
     try {
@@ -179,6 +206,34 @@
         >
           <Icon name="close" size={20} /> Kann nicht
         </button>
+      </div>
+    {/if}
+
+    {#if threads.length > 0}
+      <h2 class="section-title">Diskussion</h2>
+      <div class="card">
+        {#each threads as t (t.kind)}
+          <button class="list-item" onclick={() => openThread(t)}>
+            <span class="leading"><Icon name={t.kind === 'kader' ? 'lock' : 'chat'} /></span>
+            <span class="grow">
+              <span class="title">{t.kind === 'kader' ? 'Kader-Thread' : 'Zug-Thread'}</span>
+              <span class="sub">
+                {t.count > 0
+                  ? `${t.count} ${t.count === 1 ? 'Nachricht' : 'Nachrichten'}`
+                  : 'Diskussion zum Termin beginnen'}
+              </span>
+            </span>
+            {#if t.unread > 0}<span class="unread">{t.unread}</span>{/if}
+            <span class="muted"><Icon name="chevron" size={20} /></span>
+          </button>
+        {/each}
+        {#if threads.some((t) => t.count > 0)}
+          <a class="list-item" href="/termine/{id}/medien">
+            <span class="leading"><Icon name="photo" /></span>
+            <span class="grow"><span class="title">Fotos und Dateien</span></span>
+            <span class="muted"><Icon name="chevron" size={20} /></span>
+          </a>
+        {/if}
       </div>
     {/if}
 

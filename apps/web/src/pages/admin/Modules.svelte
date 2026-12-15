@@ -20,6 +20,14 @@
       });
   });
 
+  let privateChats = $state<{ groups: number; direct: number } | null>(null);
+  $effect(() => {
+    api
+      .get<{ groups: number; direct: number }>('/api/admin/chat-stats')
+      .then((s) => (privateChats = s))
+      .catch(() => {});
+  });
+
   const labels: [keyof Modules, string, string][] = [
     ['chat', 'Chat', 'Zug-Chat, Kader-Chat, Gruppen und Threads'],
     ['documents', 'Dokumente in Terminen', 'Kader-Dokument und Mannschafts-PDF'],
@@ -73,6 +81,10 @@
     </div>
     <p class="hint content">
       Ein ausgeschaltetes Modul verschwindet aus der App. Die Daten bleiben erhalten.
+      {#if privateChats}
+        Zurzeit gibt es {privateChats.groups} Gruppen und {privateChats.direct} Einzelchats. Ihren Inhalt
+        sehen nur die Mitglieder.
+      {/if}
     </p>
 
     <h2 class="section-title">Standard für neue Benutzer</h2>

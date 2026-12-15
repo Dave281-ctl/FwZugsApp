@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chats } from '../lib/chats.svelte';
   import type { IconName } from '../lib/icons';
   import { route } from '../lib/router.svelte';
   import { app } from '../lib/state.svelte';
@@ -14,6 +15,8 @@
     ].filter((t) => t.show),
   );
 
+  const unread = $derived(chats.list.reduce((n, c) => n + c.unread, 0));
+
   const isActive = (href: string) =>
     route.path === href ||
     route.path.startsWith(href + '/') ||
@@ -28,6 +31,9 @@
       aria-current={isActive(tab.href) ? 'page' : undefined}
     >
       <Icon name={tab.icon} />
+      {#if tab.href === '/chats' && unread > 0}
+        <span class="unread" aria-label="{unread} ungelesen">{unread > 99 ? '99+' : unread}</span>
+      {/if}
       <span>{tab.label}</span>
     </a>
   {/each}
@@ -44,7 +50,17 @@
     border-top: 1px solid var(--border);
   }
 
+  .unread {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 6px);
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+  }
+
   a {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;

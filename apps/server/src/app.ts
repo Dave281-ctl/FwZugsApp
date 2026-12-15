@@ -5,20 +5,31 @@ import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
-import { resolveSession, SESSION_COOKIE } from './auth/session.js';
+import websocket from '@fastify/websocket';
+import Fastify, {
+  LogController,
+  type FastifyBaseLogger,
+  type FastifyInstance,
+  type FastifyRequest,
+} from 'fastify';
+import { requireUser, resolveSession, SESSION_COOKIE } from './auth/session.js';
 import type { Ctx } from './context.js';
 import { HttpError, registerErrorHandler } from './lib/http.js';
+import { Live } from './lib/live.js';
 import { registerAdminRoutes } from './routes/admin.js';
+import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerCategoryRoutes } from './routes/categories.js';
+import { registerChatRoutes } from './routes/chats.js';
 import { registerEventRoutes } from './routes/events.js';
 import { registerIcalRoutes } from './routes/ical.js';
 import { registerPersonExtraRoutes } from './routes/personExtras.js';
 import { registerBrandingRoutes } from './routes/branding.js';
 import { registerInvitationRoutes } from './routes/invitations.js';
 import { registerMeRoutes } from './routes/me.js';
+import { registerMessageRoutes } from './routes/messages.js';
 import { registerPeopleRoutes } from './routes/people.js';
+import { registerSearchRoutes } from './routes/search.js';
 
 export interface AppOptions {
   logger: FastifyBaseLogger;
@@ -78,6 +89,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     limits: { fileSize: opts.ctx.config.MAX_UPLOAD_MB * 1024 * 1024, files: 1 },
   });
 
+  await app.register(websocket, { options: { maxPayload: 1024 } });
+
   // CSRF (plan 13): changing API calls need our own header, which a foreign site
   // cannot send without a CORS preflight (we allow none), and a matching Origin.
   const allowedHosts = new Set<string>();
@@ -85,19 +98,19 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.addHook('onRequest', async (req) => {
     if (!req.url.startsWith('/api/') || ['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
     if (req.headers['x-fwzug'] !== '1') throw new HttpError(403, 'Ungültige Anfrage (CSRF)');
-    const origin = req.headers.origin;
-    if (origin) {
-      let host: string | undefined;
-      try {
-        host = new URL(origin).host;
-      } catch {
-        host = undefined;
-      }
-      if (!host || (host !== req.host && !allowedHosts.has(host))) {
-        throw new HttpError(403, 'Ungültige Anfrage (Herkunft)');
-      }
+    if (req.headers.origin && !sameOrigin(req)) {
+      throw new HttpError(403, 'Ungültige Anfrage (Herkunft)');
     }
   });
+
+  function sameOrigin(req: FastifyRequest): boolean {
+    try {
+      const { host } = new URL(req.headers.origin ?? '');
+      return host === req.host || allowedHosts.has(host);
+    } catch {
+      return false;
+    }
+  }
 
   app.decorateRequest('user', null);
   app.addHook('onRequest', async (req) => {
@@ -116,6 +129,28 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   registerEventRoutes(app, opts.ctx);
   registerPersonExtraRoutes(app, opts.ctx);
   registerIcalRoutes(app, opts.ctx);
+
+  const live = new Live(opts.ctx);
+  app.addHook('preClose', async () => live.close());
+  registerChatRoutes(app, opts.ctx, live);
+  registerMessageRoutes(app, opts.ctx, live);
+  registerAttachmentRoutes(app, opts.ctx);
+  registerSearchRoutes(app, opts.ctx);
+  app.get(
+    '/api/live',
+    {
+      websocket: true,
+      // Browsers send cookies with WebSockets from any site, so the origin must match
+      preValidation: async (req) => {
+        requireUser(req);
+        if (!sameOrigin(req)) throw new HttpError(403, 'Ungültige Anfrage (Herkunft)');
+      },
+    },
+    (socket, req) => {
+      const user = requireUser(req);
+      live.add(socket, user.id, user.sessionId);
+    },
+  );
 
   app.get('/api/health', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store');

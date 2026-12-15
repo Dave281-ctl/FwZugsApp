@@ -6,6 +6,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createDb } from './db/client.js';
 import { describeStartError } from './db/errors.js';
+import { ensureFixedChats } from './db/fixedChats.js';
 import { ensureInitialAdmin } from './db/initialAdmin.js';
 import { runMigrations } from './db/migrate.js';
 import { createMailer } from './lib/mailer.js';
@@ -22,6 +23,7 @@ async function main() {
   const { db, pool } = createDb(config.DATABASE_URL);
   await runMigrations(db, resolve(packageRoot, 'drizzle'), log);
 
+  await ensureFixedChats(db);
   const admin = await ensureInitialAdmin(db, config.INITIAL_ADMIN_EMAIL);
   if (admin === 'created') {
     // No address in the log: personal data does not belong there

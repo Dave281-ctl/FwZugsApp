@@ -18,6 +18,7 @@ import {
   sortForList,
   type LoadedEvent,
 } from '../lib/events.js';
+import { filesOfEvent, removeFiles } from '../lib/files.js';
 import { HttpError, optionalText, parse, requiredText } from '../lib/http.js';
 
 const idParam = z.object({ id: z.uuid() });
@@ -212,7 +213,9 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!canEditEvent(viewer, e.event)) {
       throw new HttpError(403, 'Du kannst nur deine eigenen Termine löschen.');
     }
+    const files = await filesOfEvent(db, id);
     await db.delete(events).where(eq(events.id, id));
+    await removeFiles(config, files);
     await audit(ctx, req, {
       action: 'event.delete',
       data: { title: e.event.title, date: e.event.date },

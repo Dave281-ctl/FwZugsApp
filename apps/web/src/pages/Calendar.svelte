@@ -68,6 +68,7 @@
 <div class="page">
   <TopBar title={formatMonth(`${calendar.month}-01`)}>
     {#snippet actions()}
+      <a class="icon-btn" href="/suche" aria-label="Suchen"><Icon name="search" /></a>
       {#if calendar.month !== today.slice(0, 7) || calendar.selected !== today}
         <button class="btn btn-text" onclick={() => select(today)}>Heute</button>
       {/if}

@@ -2,10 +2,15 @@
   import TabBar from './components/TabBar.svelte';
   import Toast from './components/Toast.svelte';
   import { errorMessage, setUnauthorizedHandler } from './lib/api';
+  import { watchChats } from './lib/chats.svelte';
+  import { startLive } from './lib/live';
   import { match, navigate, route, startRouter } from './lib/router.svelte';
   import { app, loadConfig, loadMe } from './lib/state.svelte';
   import { showToast } from './lib/toast.svelte';
   import Calendar from './pages/Calendar.svelte';
+  import Chat from './pages/Chat.svelte';
+  import ChatInfo from './pages/ChatInfo.svelte';
+  import Chats from './pages/Chats.svelte';
   import Devices from './pages/Devices.svelte';
   import EventDetail from './pages/EventDetail.svelte';
   import EventEdit from './pages/EventEdit.svelte';
@@ -16,10 +21,13 @@
   import ListSettings from './pages/ListSettings.svelte';
   import Login from './pages/Login.svelte';
   import Me from './pages/Me.svelte';
+  import Media from './pages/Media.svelte';
+  import NewChat from './pages/NewChat.svelte';
   import People from './pages/People.svelte';
   import Person from './pages/Person.svelte';
   import PersonEdit from './pages/PersonEdit.svelte';
   import Placeholder from './pages/Placeholder.svelte';
+  import Search from './pages/Search.svelte';
   import Admin from './pages/admin/Admin.svelte';
   import AdminDevices from './pages/admin/AdminDevices.svelte';
   import Branding from './pages/admin/Branding.svelte';
@@ -44,6 +52,15 @@
     .finally(() => (app.ready = true));
 
   const invite = $derived(match<'token'>('/einladung/:token'));
+  const chatOn = $derived(app.config?.modules.chat ?? false);
+  const inside = $derived(Boolean(app.me?.profileComplete && chatOn));
+
+  $effect(() => {
+    if (!inside) return;
+    const stops = [watchChats(), startLive()];
+    return () => stops.forEach((stop) => stop());
+  });
+
   const adminOnly = $derived(route.path.startsWith('/admin'));
 
   $effect(() => {
@@ -68,6 +85,12 @@
   {@const personEdit = match<'id'>('/personen/:id/bearbeiten')}
   {@const eventEdit = match<'id'>('/termine/:id/bearbeiten')}
   {@const event = match<'id'>('/termine/:id')}
+  {@const eventMedia = match<'id'>('/termine/:id/medien')}
+  {@const chat = chatOn ? match<'id'>('/chats/:id') : null}
+  {@const chatMessage = chatOn ? match<'id' | 'message'>('/chats/:id/nachricht/:message') : null}
+  {@const chatInfo = chatOn ? match<'id'>('/chats/:id/info') : null}
+  {@const chatMedia = chatOn ? match<'id'>('/chats/:id/medien') : null}
+  {@const inChat = Boolean(chatMessage || (chat && chat.id !== 'neu'))}
   {#key route.path}
     {#if route.path === '/termine'}
       <Events />
@@ -79,8 +102,22 @@
       <EventDetail id={event.id} />
     {:else if route.path === '/kalender'}
       <Calendar />
-    {:else if route.path === '/chats' && app.config?.modules.chat}
-      <Placeholder title="Chats" text="Die Chats folgen in einem späteren Schritt." />
+    {:else if eventMedia && chatOn}
+      <Media source="/api/events/{eventMedia.id}/media" back="/termine/{eventMedia.id}" />
+    {:else if route.path === '/suche'}
+      <Search />
+    {:else if route.path === '/chats' && chatOn}
+      <Chats />
+    {:else if route.path === '/chats/neu' && chatOn}
+      <NewChat />
+    {:else if chatMessage}
+      <Chat id={chatMessage.id} target={chatMessage.message} />
+    {:else if chatInfo}
+      <ChatInfo id={chatInfo.id} />
+    {:else if chatMedia}
+      <Media source="/api/chats/{chatMedia.id}/media" back="/chats/{chatMedia.id}" />
+    {:else if chat}
+      <Chat id={chat.id} />
     {:else if route.path === '/personen'}
       <People />
     {:else if personEdit}
@@ -123,7 +160,7 @@
       <Placeholder title="Nicht gefunden" text="Diese Seite gibt es nicht." />
     {/if}
   {/key}
-  <TabBar />
+  {#if !inChat}<TabBar />{/if}
 {/if}
 
 <Toast />

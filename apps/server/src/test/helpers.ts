@@ -8,6 +8,7 @@ import pino from 'pino';
 import { buildApp } from '../app.js';
 import { loadConfig } from '../config.js';
 import { createDb } from '../db/client.js';
+import { ensureFixedChats } from '../db/fixedChats.js';
 import { runMigrations } from '../db/migrate.js';
 import { groupPermissions, ranks, users, type Group } from '../db/schema.js';
 import type { MailMessage } from '../lib/mailer.js';
@@ -54,8 +55,9 @@ export async function createTestContext({ rateLimit = false } = {}) {
   async function reset() {
     mails.length = 0;
     await db.execute(
-      sql`truncate users, sessions, login_codes, invitations, user_permissions, user_settings, settings, audit_log, user_custom_fields, events cascade`,
+      sql`truncate users, sessions, login_codes, invitations, user_permissions, user_settings, settings, audit_log, user_custom_fields, events, chats cascade`,
     );
+    await ensureFixedChats(db);
     await db.delete(groupPermissions);
     await db.insert(groupPermissions).values(DEFAULT_MATRIX);
     // Ranks created by tests are removed, the default ones stay

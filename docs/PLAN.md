@@ -218,7 +218,13 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 | Kader-Chat | Kader | fest; für die Mannschaft unsichtbar |
 | Gruppen | Mitglieder | von allen erstellbar |
 | Einzelchats | 2 Personen | privat |
-| Threads | Kader-Thread: wie der Kader-Chat; Zug-Thread: wie der Zug-Chat | pro Termin, erst wenn eröffnet |
+| Threads | Kader-Thread: Kader und Termin-Kader; Zug-Thread: alle, die den Termin sehen | pro Termin, erst wenn eröffnet |
+
+**Regeln für Gruppen und Einzelchats:**
+
+- Wer später zu einer Gruppe kommt, sieht keine älteren Nachrichten, auch nicht in Zitaten, Suche und Galerie.
+- Jedes Mitglied darf die Gruppe umbenennen und Personen hinzufügen. Entfernen darf nur, wer die Gruppe erstellt hat. Verlässt diese Person die Gruppe, übernimmt das langjährigste Mitglied. Eine leere Gruppe wird gelöscht.
+- In einem Einzelchat mit einer deaktivierten Person kann man lesen, aber nicht mehr schreiben.
 
 ### 6.2 Threads ohne Doppelspurigkeit
 
@@ -230,6 +236,8 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   - Der Zurück-Pfeil führt immer dorthin, wo man herkam.
   - Öffnet man den Thread über eine Push-Mitteilung, führt der Zurück-Pfeil in den Eltern-Chat. Das entspricht der WhatsApp-Gewohnheit: Man landet im Chat.
 - **Terminlinks:** Über «📎 → Termin» lässt sich in jedem Chat eine Termin-Karte einfügen. Wer sie antippt, öffnet den Termin. Die Mannschaft sieht nur die Mannschafts-Infos.
+- Termine nur für das Kader verrät die App der Mannschaft nirgends, auch nicht über Threads, Termin-Karten oder die Suche.
+- Das Termin-Kader findet den Kader-Thread im Termin und in der eigenen Chatliste, sieht aber den Kader-Chat nicht.
 
 ### 6.3 Funktionen (MVP)
 
@@ -240,7 +248,11 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   - Ein Tipp auf ein Emoji in diesem Fenster setzt es als eigene Reaktion. Die eigene Reaktion ist markiert und lässt sich dort mit einem Tipp wieder entfernen.
   - Wie bei WhatsApp hat jede Person pro Nachricht eine Reaktion. Eine neue ersetzt die alte.
   - Neue Reaktionen setzt man wie gewohnt durch langes Drücken auf die Nachricht.
-- Mediengalerie pro Chat und pro Termin; bei Fotos mit GPS mit Karte
+- **Bearbeiten und Löschen:** Eigene Nachrichten lassen sich ohne Zeitlimit bearbeiten und löschen, Umfragen nur löschen oder beenden. Der Admin darf fremde Nachrichten löschen, aber nur in Chats, die er sieht.
+- **Umfragen** zeigen, wer wie gestimmt hat.
+- Neue Personen beginnen ohne ungelesene alte Nachrichten.
+- Mediengalerie pro Chat und pro Termin. Fotos mit GPS haben einen Link zu Google Maps. Eine eingebettete Karte gibt es nicht, weil sie schon beim Ansehen Daten an Dritte senden würde.
+- **Live:** Neue Nachrichten erscheinen sofort (WebSocket). Ohne WebSocket fragt die App alle 20 Sekunden nach.
 - Später vielleicht: Sprachnachrichten, Videos
 
 ### 6.4 Fotos und Dateien
@@ -248,8 +260,11 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 - Das Original wird unverändert gespeichert. EXIF, GPS und Aufnahmezeit bleiben erhalten.
 - Im Chat wird nur eine Vorschau angezeigt. Das Original lädt man mit einem Tipp.
 - **«In Fotos sichern»** öffnet das Teilen-Menü (iOS) bzw. lädt das Foto herunter (Android). Automatisches Speichern in die Galerie erlauben die Betriebssysteme bei WebApps **nicht**.
-- Auf iOS muss beim Hochladen in der Fotoauswahl unter «Optionen → Standort» der Standort aktiviert sein, sonst entfernt iOS die GPS-Daten. Die App zeigt dazu beim ersten Foto-Upload einen kurzen Hinweis. Das Verhalten wird in Meilenstein 3 getestet.
-- Das Upload-Limit ist hoch angesetzt, standardmässig 200 MB pro Datei; der Admin kann es ändern.
+- Auf iOS muss beim Hochladen in der Fotoauswahl unter «Optionen → Standort» der Standort aktiviert sein, sonst entfernt iOS die GPS-Daten. Die App zeigt dazu beim ersten Foto-Upload einen kurzen Hinweis. Das Verhalten muss noch auf einem echten iPhone getestet werden.
+- Das Upload-Limit ist hoch angesetzt, standardmässig 200 MB pro Datei. Es lässt sich mit `MAX_UPLOAD_MB` in der `.env` ändern.
+- Programme, Skripte, HTML und SVG werden abgelehnt.
+- Fotos, die der Server nicht lesen kann (z.B. manche HEIC-Dateien), erscheinen als Datei ohne Vorschau.
+- Hochgeladene, aber nie gesendete Dateien werden nach 24 Stunden gelöscht.
 - Fotos und Dateien werden wie alle Inhalte nach 2 Jahren gelöscht (siehe 7.2).
 
 ### 6.5 Privatsphäre
@@ -534,7 +549,7 @@ Weil die installierte Version immer sichtbar in `.env` steht, ist auch ein manue
 | Zugang | `sessions` (Geräte), `login_codes`, `invitations`, `push_subscriptions` |
 | Einstellungen | `settings` (global, Branding, Module, Standards), `user_settings`, `absences` |
 | Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `event_documents`, `document_versions` (inkl. extrahiertem Text), `planning_statuses`, `events.planning_status_id` (inkl. geändert von/am), `team_pdfs`, `todos`, `attendance_lists`, `attendance_entries` |
-| Chat | `chats` (Typ: zug/kader/gruppe/direkt/thread; `parent_chat_id`; `event_id`), `chat_members`, `messages`, `message_reactions`, `message_reads`, `attachments`, `polls`, `poll_votes` |
+| Chat | `chats` (Typ: zug/kader/gruppe/direkt/thread; `parent_chat_id`; `event_id`), `chat_members`, `messages`, `message_reactions`, `chat_reads` (bis wohin gelesen), `attachments`, `polls`, `poll_votes` |
 | Betrieb | `notifications`, `notification_deliveries` (gesendet/zugestellt/fehlgeschlagen), `audit_log`, `update_history`, `backups` |
 
 ## 16. Repo-Struktur
