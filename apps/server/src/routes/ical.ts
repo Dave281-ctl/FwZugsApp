@@ -9,6 +9,8 @@ import { addDays, todayIn } from '../lib/dates.js';
 import { loadEvents, participantOf, sortByDate } from '../lib/events.js';
 import { HttpError, parse } from '../lib/http.js';
 import { buildCalendar } from '../lib/ical.js';
+import { openTodosOf } from '../lib/todos.js';
+import { loadPersons } from '../lib/chats.js';
 import { getSetting } from '../lib/settings.js';
 
 /**
@@ -115,15 +117,20 @@ export function registerIcalRoutes(app: FastifyInstance, ctx: Ctx) {
               return s.icalEvents === 'all' || !e.category.official;
             });
 
+      const me = s.icalTodos ? (await loadPersons(db)).find((p) => p.id === userId) : undefined;
+      const todos = me ? await openTodosOf(ctx, me) : [];
+
       const { appName } = await getSetting(db, 'branding');
       return reply
         .type('text/calendar; charset=utf-8')
         .header('Cache-Control', 'private, no-cache')
         .send(
-          buildCalendar(appName, sortByDate(list), {
-            timeZone: config.TZ,
-            baseUrl: publicUrl(ctx, req),
-          }),
+          buildCalendar(
+            appName,
+            sortByDate(list),
+            { timeZone: config.TZ, baseUrl: publicUrl(ctx, req) },
+            todos,
+          ),
         );
     },
   );

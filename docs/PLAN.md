@@ -329,7 +329,11 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 - Jedes Kader kann in einem Termin ToDos erfassen, in einer Schnell-Eingabezeile wie bei einer Notiz-App.
 - Ein ToDo kann optional einer Person zugewiesen werden und ein Fälligkeitsdatum haben.
 - Ein ToDo mit Fälligkeitsdatum erscheint in der Terminliste der zugewiesenen Person.
-- Abgehakt bedeutet erledigt.
+- Abgehakt bedeutet erledigt. Abhaken dürfen das Kader und die zugewiesene Person.
+- Zuweisen kann man nur Personen, die den Termin sehen. Verliert jemand die Sicht auf den Termin, verschwinden auch die ToDos bei dieser Person.
+- Überfällige ToDos bleiben in der Terminliste unter «Heute», bis sie erledigt sind. ToDos ohne Datum sieht man nur im Termin.
+- Das Termin-Kader sieht alle ToDos des Termins, hakt aber nur die eigenen ab.
+- Wer ein ToDo bekommt, wird nach 1 Minute benachrichtigt (siehe 9.1). Mehrere zum gleichen Termin werden zusammengefasst. Wer sich selbst eines zuweist, bekommt nichts.
 
 ### 8.2 Präsenzliste
 
@@ -338,6 +342,9 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 - Ein Umschalter wechselt zwischen **Start** und **Ende**. Jede Runde hat ihre eigenen Häkchen.
 - «＋ Besucher» fügt eine Zeile mit nur einem Namen hinzu.
 - Mehrere Kader können gleichzeitig abhaken. Die Liste aktualisiert sich live.
+- Die Liste gibt es nur bei Terminen mit Datum.
+- Abgemeldete stehen abgeschwächt auf der Liste und zählen nicht als erwartet. Kommen sie trotzdem, lassen sie sich abhaken und zählen mit.
+- In der Runde «Ende» steht bei noch nicht abgehakten Personen, ob sie am Start da waren.
 - Die Liste wird nicht ausgewertet und 30 Tage nach dem Termin automatisch gelöscht.
 
 ## 9. Benachrichtigungen
@@ -345,7 +352,7 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 ### 9.1 Kanäle
 
 - Push und/oder Mail, pro Ereignistyp einstellbar: neue Einladung, Termin geändert, Chatnachricht (alle / nur Erwähnungen / aus), ToDo zugewiesen, Erinnerung.
-- **Standard:** Push ist für alles eingeschaltet. Mails kommen bei neuen, geänderten und abgesagten Terminen, nicht bei Erinnerungen und Nachrichten. Die Einstellung für ToDos erscheint mit M6.
+- **Standard:** Push ist für alles eingeschaltet. Mails kommen bei neuen, geänderten und abgesagten Terminen, nicht bei Erinnerungen und Nachrichten. Für neue ToDos ist die Mail aus.
 - **Nachrichten:** Der Push geht nach wenigen Sekunden raus, aber nur wenn die Nachricht noch ungelesen ist. Mehrere Nachrichten im gleichen Chat werden zu einer Mitteilung. Mails kommen erst nach 10 Minuten ungelesen und enthalten den Text der Nachricht nicht. «Nur Erwähnungen» umfasst auch Einzelchats.
 - **Termine:** Mitteilungen gehen nach 1 Minute raus, damit schnelle Korrekturen zusammengefasst werden. Als «geändert» zählen nur Datum, Zeit und Ort. Ändern Datum oder Zeit, erfahren es auch Abgemeldete; bei einem neuen Ort oder einer Absage nur die anderen. Zu vergangenen Terminen kommt nichts.
 - Push gehört zum angemeldeten Gerät. Wer sich abmeldet, bekommt dort keinen Push mehr.
@@ -369,7 +376,7 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
   - offene Teilnahmeentscheide;
   - eigene offene ToDos;
   - ungelesene @Erwähnungen.
-- Sie kommt am Tag nach den Ferien um 08:00, nur wenn etwas offen ist: als Push, ohne Push-Gerät als Mail. Offene ToDos kommen mit M6 dazu.
+- Sie kommt am Tag nach den Ferien um 08:00, nur wenn etwas offen ist: als Push, ohne Push-Gerät als Mail.
 - Termine bleiben offen und werden nicht automatisch abgesagt.
 
 ### 9.5 Hinweis an den Absender
@@ -562,7 +569,7 @@ Weil die installierte Version immer sichtbar in `.env` steht, ist auch ein manue
 | Benutzer | `users` (inkl. Gruppe), `ranks` (inkl. Standard-Gruppe), `roles`, `role_permissions`, `user_permissions` (Rechte für einzelne Personen), `user_custom_fields`, `custom_field_values`, `kader_notes`, `kader_notes_log` |
 | Zugang | `sessions` (Geräte), `login_codes`, `invitations`, `push_subscriptions` |
 | Einstellungen | `settings` (global, Branding, Module, Standards), `user_settings`, `absences` |
-| Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `document_versions` (Kader-Dokument, inkl. extrahiertem Text), `planning_statuses`, `events.planning_status_id` (inkl. geändert von/am), `team_pdfs`, `todos`, `attendance_lists`, `attendance_entries` |
+| Termine | `event_categories`, `events`, `event_participants` (Status, Termin-Kader), `document_versions` (Kader-Dokument, inkl. extrahiertem Text), `planning_statuses`, `events.planning_status_id` (inkl. geändert von/am), `team_pdfs`, `todos`, `attendance_entries` (Person oder Besucher, Start/Ende) |
 | Chat | `chats` (Typ: zug/kader/gruppe/direkt/thread; `parent_chat_id`; `event_id`), `chat_members`, `messages`, `message_reactions`, `chat_reads` (bis wohin gelesen), `attachments`, `polls`, `poll_votes` |
 | Betrieb | `notifications`, `notification_deliveries` (gesendet/zugestellt/fehlgeschlagen), `audit_log`, `update_history`, `backups` |
 

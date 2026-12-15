@@ -16,6 +16,14 @@
   interface Result {
     events: EventCardInfo[];
     people: PersonRef[];
+    todos: {
+      id: string;
+      text: string;
+      done: boolean;
+      dueDate: string | null;
+      eventId: string;
+      eventTitle: string;
+    }[];
     documents: {
       eventId: string;
       eventTitle: string;
@@ -45,6 +53,7 @@
     result !== null &&
       result.events.length +
         result.people.length +
+        result.todos.length +
         result.documents.length +
         result.messages.length ===
         0,
@@ -140,6 +149,26 @@
           <a class="list-item" href="/personen/{p.id}">
             <Avatar person={p} size={36} />
             <span class="title">{displayName(p)}</span>
+          </a>
+        {/each}
+      </div>
+    {/if}
+    {#if result.todos.length > 0}
+      <h2 class="section-title">ToDos</h2>
+      <div class="card">
+        {#each result.todos as d (d.id)}
+          <a class="list-item" href="/termine/{d.eventId}">
+            <span class="leading"><Icon name={d.done ? 'check' : 'checklist'} /></span>
+            <span class="grow">
+              <span class="found">{d.text}</span>
+              <span class="sub">
+                {d.eventTitle}{d.done
+                  ? ' · erledigt'
+                  : d.dueDate
+                    ? ` · bis ${formatDay(d.dueDate)}`
+                    : ''}
+              </span>
+            </span>
           </a>
         {/each}
       </div>

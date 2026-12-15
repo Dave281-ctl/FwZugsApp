@@ -70,6 +70,7 @@ export interface ListSettings {
   subtitle: boolean;
   location: boolean;
   status: boolean;
+  todos: boolean;
 }
 
 export const userSettings = pgTable('user_settings', {
@@ -344,6 +345,47 @@ export const teamPdfs = pgTable('team_pdfs', {
   ...documentFile(),
 });
 
+// --- ToDos and attendance (plan 8) ---
+
+export const todos = pgTable(
+  'todos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+    dueDate: date('due_date'),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    doneBy: uuid('done_by').references(() => users.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('todos_event_idx').on(t.eventId), index('todos_assignee_idx').on(t.assigneeId)],
+);
+
+/** Only who was ticked at least once, and visitors (no userId, only a name). */
+export const attendanceEntries = pgTable(
+  'attendance_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    visitor: text('visitor'),
+    atStart: boolean('at_start').notNull().default(false),
+    atEnd: boolean('at_end').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('attendance_entries_person_idx').on(t.eventId, t.userId),
+    check('attendance_entries_who', sql`(${t.userId} is null) <> (${t.visitor} is null)`),
+  ],
+);
+
 // --- Custom person fields (plan 10.1) and Kader notes (plan 3.3) ---
 
 export const fieldTypeEnum = pgEnum('custom_field_type', [
@@ -597,7 +639,7 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
 });
 
 export type NotificationType =
-  'invite' | 'changed' | 'cancelled' | 'message' | 'reminder' | 'summary' | 'test';
+  'invite' | 'changed' | 'cancelled' | 'message' | 'reminder' | 'todo' | 'summary' | 'test';
 
 /**
  * Queue and log in one: one row per person and channel. The text is only put together

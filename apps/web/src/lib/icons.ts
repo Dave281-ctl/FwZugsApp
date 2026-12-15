@@ -34,6 +34,8 @@ export const ICONS = {
   pin: '<path d="M12 21c5-5 7-8 7-11a7 7 0 0 0-14 0c0 3 2 6 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
+  checklist:
+    '<path d="m4 6 1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   note: '<path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6"/>',
   fields: '<path d="M4 6h10M4 12h16M4 18h7M18 4v4M15 16v4"/>',

@@ -25,6 +25,8 @@ import {
   removeDocuments,
   teamPdfOf,
 } from '../lib/documents.js';
+import { hasAttendance } from '../lib/attendance.js';
+import { openTodosOf, todosOfEvent } from '../lib/todos.js';
 import { filesOfEvent, removeFiles } from '../lib/files.js';
 import type { Notifier } from '../lib/notifier.js';
 import { HttpError, optionalText, parse, requiredText } from '../lib/http.js';
@@ -90,7 +92,27 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
       participantOf(e, viewer.id),
     );
     const sorted = past === '1' ? sortByDate(mine).reverse().slice(0, 100) : sortForList(mine, t);
-    return { today: t, events: sorted.map((e) => eventDto(viewer, e, t)) };
+    return {
+      today: t,
+      events: sorted.map((e) => eventDto(viewer, e, t)),
+      // Only with a due date (plan 8.1); overdue ones stay until they are done
+      todos:
+        past === '1'
+          ? []
+          : (await openTodosOf(ctx, viewer)).flatMap(({ todo, event }) =>
+              todo.dueDate
+                ? [
+                    {
+                      id: todo.id,
+                      text: todo.text,
+                      dueDate: todo.dueDate,
+                      eventId: event.id,
+                      eventTitle: event.title,
+                    },
+                  ]
+                : [],
+            ),
+    };
   });
 
   app.get('/api/events', async (req) => {
@@ -128,6 +150,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
       canEdit,
       teamPdf: await teamPdfOf(ctx, id),
       canEditTeamPdf: canEdit || manages,
+      todos: await todosOfEvent(ctx, viewer, e),
+      attendance: await hasAttendance(ctx, viewer, e),
       participants: e.participants.map((p) => ({
         ...personRef(p),
         group: p.user.group,

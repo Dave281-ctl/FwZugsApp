@@ -108,7 +108,10 @@ export function requireUser(req: FastifyRequest): AuthUser {
   return req.user;
 }
 
-export function can(user: AuthUser, permission: Permission): boolean {
+/** What the access rules need to know about a person. */
+export type Viewer = Pick<AuthUser, 'id' | 'group' | 'isAdmin' | 'permissions'>;
+
+export function can(user: Viewer, permission: Permission): boolean {
   return user.isAdmin || user.permissions.has(permission);
 }
 

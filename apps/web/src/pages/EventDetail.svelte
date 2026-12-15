@@ -5,6 +5,7 @@
   import Icon from '../components/Icon.svelte';
   import KaderDocument from '../components/KaderDocument.svelte';
   import PlanningStatus from '../components/PlanningStatus.svelte';
+  import TodoList from '../components/TodoList.svelte';
   import TopBar from '../components/TopBar.svelte';
   import UploadButton from '../components/UploadButton.svelte';
   import { api, errorMessage } from '../lib/api';
@@ -246,6 +247,23 @@
       {/if}
     {/if}
 
+    {#if event.attendance}
+      <div class="card below">
+        <a class="list-item" href="/termine/{id}/praesenz">
+          <span class="leading"><Icon name="checklist" /></span>
+          <span class="grow"><span class="title">Präsenzliste</span></span>
+          <span class="muted"><Icon name="chevron" size={20} /></span>
+        </a>
+      </div>
+    {/if}
+
+    {#if event.todos && !event.kaderArea && (event.todos.canManage || event.todos.list.length > 0)}
+      <h2 class="section-title">{event.todos.canManage ? 'ToDos' : 'Deine ToDos'}</h2>
+      <div class="content todos">
+        <TodoList eventId={id} todos={event.todos} onchange={load} />
+      </div>
+    {/if}
+
     {#if threads.length > 0}
       <h2 class="section-title">Diskussion</h2>
       <div class="card">
@@ -320,6 +338,10 @@
             canEdit={event.kaderArea.canEdit}
             onchange={load}
           />
+        {/if}
+        {#if event.todos && (event.todos.canManage || event.todos.list.length > 0)}
+          <h3>ToDos</h3>
+          <TodoList eventId={id} todos={event.todos} onchange={load} />
         {/if}
         <h3>Notizen</h3>
         {#if editingNotes}
@@ -406,6 +428,10 @@
 
   .pdf-actions {
     margin: 12px 12px 0;
+  }
+
+  .todos {
+    padding: 0 12px;
   }
 
   .delete {

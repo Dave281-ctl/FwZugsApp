@@ -12,7 +12,8 @@ export type LiveEvent =
   | { type: 'message'; chatId: string; messageId: string }
   | { type: 'update'; chatId: string; messageId: string }
   | { type: 'read'; chatId: string; userId: string; seq: number }
-  | { type: 'chats' };
+  | { type: 'chats' }
+  | { type: 'attendance'; eventId: string };
 
 interface Client {
   socket: WebSocket;

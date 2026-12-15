@@ -18,6 +18,7 @@ import { HttpError, registerErrorHandler } from './lib/http.js';
 import { Live } from './lib/live.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
+import { registerAttendanceRoutes } from './routes/attendance.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerCategoryRoutes } from './routes/categories.js';
 import { registerChatRoutes } from './routes/chats.js';
@@ -34,6 +35,7 @@ import { registerMeRoutes } from './routes/me.js';
 import { registerMessageRoutes } from './routes/messages.js';
 import { registerPeopleRoutes } from './routes/people.js';
 import { registerSearchRoutes } from './routes/search.js';
+import { registerTodoRoutes } from './routes/todos.js';
 
 export interface AppOptions {
   logger: FastifyBaseLogger;
@@ -142,6 +144,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.addHook('preClose', async () => live.close());
   registerChatRoutes(app, opts.ctx, live);
   registerMessageRoutes(app, opts.ctx, live, notifier);
+  registerAttendanceRoutes(app, opts.ctx, live);
+  registerTodoRoutes(app, opts.ctx, notifier);
   registerAttachmentRoutes(app, opts.ctx);
   registerDocumentRoutes(app, opts.ctx);
   registerPlanningRoutes(app, opts.ctx);

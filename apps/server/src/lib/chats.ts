@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
-import { can, type AuthUser } from '../auth/session.js';
+import { can, type Viewer } from '../auth/session.js';
 import type { Ctx } from '../context.js';
 import type { Db } from '../db/client.js';
 import {
@@ -20,9 +20,6 @@ export type ChatRow = typeof chats.$inferSelect;
 type UserRow = typeof users.$inferSelect;
 type RankRow = typeof ranks.$inferSelect;
 
-/** What the access rules need to know about a person. */
-export type Viewer = Pick<AuthUser, 'id' | 'group' | 'isAdmin' | 'permissions'>;
-
 export interface ChatAccess {
   chat: ChatRow;
   /** Threads only. */
@@ -41,11 +38,9 @@ export async function requireChatModule(ctx: Ctx) {
  * Kader threads: whoever sees the Kader chat, plus the Termin-Kader of the event (plan 3.1).
  */
 export function seesThread(viewer: Viewer, parentType: 'zug' | 'kader', e: LoadedEvent): boolean {
-  if (!isVisible(viewer as AuthUser, e)) return false;
+  if (!isVisible(viewer, e)) return false;
   if (parentType === 'zug') return true;
-  return (
-    can(viewer as AuthUser, 'chat.kader') || (participantOf(e, viewer.id)?.eventKader ?? false)
-  );
+  return can(viewer, 'chat.kader') || (participantOf(e, viewer.id)?.eventKader ?? false);
 }
 
 /** All chats the person may open. Nothing else decides about access to chats. */
@@ -73,7 +68,7 @@ export async function accessibleChats(
         result.set(chat.id, base);
         break;
       case 'kader':
-        if (can(viewer as AuthUser, 'chat.kader')) result.set(chat.id, base);
+        if (can(viewer, 'chat.kader')) result.set(chat.id, base);
         break;
       case 'group':
       case 'direct': {
@@ -142,7 +137,7 @@ export async function personsIn(ctx: Ctx, chatId: string): Promise<Person[]> {
     case 'zug':
       return persons;
     case 'kader':
-      return persons.filter((p) => can(p as unknown as AuthUser, 'chat.kader'));
+      return persons.filter((p) => can(p, 'chat.kader'));
     case 'group':
     case 'direct': {
       const members = await db
