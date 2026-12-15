@@ -20,6 +20,10 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directory: /
+    directories: [/, /updater]
     schedule:
       interval: weekly
+    ignore:
+      # The backup programs must match the database in docker-compose.yml
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
