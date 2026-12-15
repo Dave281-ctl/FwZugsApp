@@ -85,6 +85,8 @@
     ...(event?.visitors == null || !event.date ? [] : [{ title: 'Gäste', n: event.visitors }]),
   ]);
 
+  const total = $derived(totals.reduce((sum, t) => sum + t.n, 0));
+
   function count(people: EventDetail['participants']): string {
     return `${coming(people)} von ${people.length} ${event?.category.official ? 'nicht abgemeldet' : 'dabei'}`;
   }
@@ -258,7 +260,14 @@
       <div class="card below">
         <a class="list-item" href="/termine/{id}/praesenz">
           <span class="leading"><Icon name="checklist" /></span>
-          <span class="grow"><span class="title">Präsenzliste</span></span>
+          <span class="grow">
+            <span class="title">Präsenzliste</span>
+            <span class="sub wrap">
+              {[{ title: 'Total', n: total }, ...totals]
+                .map((t) => `${t.title} ${t.n}`)
+                .join(' · ')}
+            </span>
+          </span>
           <span class="muted"><Icon name="chevron" size={20} /></span>
         </a>
       </div>
@@ -301,7 +310,7 @@
 
     {#if groups.length > 0}
       <div class="card below totals">
-        <span>Total <b>{totals.reduce((sum, t) => sum + t.n, 0)}</b></span>
+        <span>Total <b>{total}</b></span>
         {#each totals as t (t.title)}<span>{t.title} <b>{t.n}</b></span>{/each}
       </div>
     {/if}
@@ -434,6 +443,10 @@
     background: var(--danger);
     border-color: var(--danger);
     color: #fff;
+  }
+
+  .wrap {
+    white-space: normal;
   }
 
   .totals {
