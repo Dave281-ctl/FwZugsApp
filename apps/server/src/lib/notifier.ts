@@ -353,7 +353,8 @@ export class Notifier {
         .select({ user: users, notify: userSettings.notify })
         .from(users)
         .leftJoin(userSettings, eq(userSettings.userId, users.id))
-        .where(and(inArray(users.id, ids), eq(users.isActive, true))),
+        // Contacts without login are never notified
+        .where(and(inArray(users.id, ids), eq(users.isActive, true), eq(users.hasLogin, true))),
       db.select().from(absences).where(inArray(absences.userId, ids)),
       db
         .select({ push: pushSubscriptions, userId: sessions.userId, label: sessions.deviceLabel })
@@ -596,6 +597,8 @@ export class Notifier {
   private async deliver(row: Row, r: Recipient, content: Content) {
     const { db, config, mailer } = this.ctx;
     if (row.channel === 'mail') {
+      const to = r.user.email;
+      if (!to) return;
       const { appName } = await getSetting(db, 'branding');
       const base = config.PUBLIC_URL?.replace(/\/$/, '');
       const { title, body } = content.mail ?? content;
@@ -607,7 +610,7 @@ export class Notifier {
           : []),
       ].join('\n');
       await this.record(row, 'Mail', () =>
-        mailer.send({ to: r.user.email, subject: `${title} – ${appName}`, text }),
+        mailer.send({ to, subject: `${title} – ${appName}`, text }),
       );
       return;
     }

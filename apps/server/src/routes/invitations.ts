@@ -20,11 +20,12 @@ export function registerInvitationRoutes(app: FastifyInstance, ctx: Ctx) {
 
   const pending = () => and(isNull(invitations.usedAt), gt(invitations.expiresAt, sql`now()`));
 
+  /** A contact without login may be invited: accepting turns it into an account. */
   async function emailInUse(email: string) {
     const [row] = await db
       .select({ id: users.id })
       .from(users)
-      .where(eq(sql`lower(${users.email})`, email));
+      .where(and(eq(sql`lower(${users.email})`, email), eq(users.hasLogin, true)));
     return Boolean(row);
   }
 
@@ -174,11 +175,38 @@ export function registerInvitationRoutes(app: FastifyInstance, ctx: Ctx) {
         const { invitation, rank } = row;
 
         const [existing] = await tx
-          .select({ id: users.id })
+          .select({ id: users.id, hasLogin: users.hasLogin, phone: users.phone })
           .from(users)
           .where(eq(sql`lower(${users.email})`, invitation.email));
-        if (existing)
+        if (existing?.hasLogin)
           throw new HttpError(409, 'Mit dieser E-Mail-Adresse gibt es schon ein Konto.');
+        const defaults = await getSetting(db, 'userDefaults');
+
+        // Already entered as contact: the same person gets the login, history stays
+        if (existing) {
+          await tx
+            .update(users)
+            .set({
+              hasLogin: true,
+              isActive: true,
+              firstName: body.firstName,
+              lastName: body.lastName,
+              phone: body.phone ?? existing.phone,
+              rankId: rank.id,
+              group: rank.defaultGroup,
+              updatedAt: new Date(),
+            })
+            .where(eq(users.id, existing.id));
+          await tx
+            .insert(userSettings)
+            .values({ userId: existing.id, theme: defaults.theme })
+            .onConflictDoNothing();
+          await tx
+            .update(invitations)
+            .set({ usedAt: new Date() })
+            .where(eq(invitations.id, invitation.id));
+          return existing.id;
+        }
 
         const [order] = await tx
           .select({ max: sql<number>`coalesce(max(${users.sortOrder}), 0)::int` })
@@ -197,7 +225,6 @@ export function registerInvitationRoutes(app: FastifyInstance, ctx: Ctx) {
           .returning({ id: users.id });
         if (!user) throw new Error('Benutzer nicht angelegt');
 
-        const defaults = await getSetting(db, 'userDefaults');
         await tx.insert(userSettings).values({ userId: user.id, theme: defaults.theme });
         await tx
           .update(invitations)

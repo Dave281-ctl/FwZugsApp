@@ -25,7 +25,8 @@ export type EditableField =
 
 export interface Person {
   id: string;
-  email: string;
+  /** Contacts without login may have none. */
+  email: string | null;
   firstName: string | null;
   lastName: string | null;
   phone: string | null;
@@ -34,6 +35,8 @@ export interface Person {
   group: Group;
   isAdmin: boolean;
   isActive: boolean;
+  /** false: contact entered by the Kader, is never notified. */
+  hasLogin: boolean;
   sortOrder: number;
   rank: RankRef | null;
   avatarUrl: string | null;
@@ -168,6 +171,7 @@ export interface PersonRef {
   lastName: string | null;
   avatarUrl: string | null;
   rankShort: string | null;
+  hasLogin: boolean;
 }
 
 export interface EventItem {

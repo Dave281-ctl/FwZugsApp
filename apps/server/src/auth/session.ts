@@ -64,6 +64,7 @@ export async function resolveSession(db: Db, secret: string, token: string) {
         isNull(sessions.revokedAt),
         gt(sessions.expiresAt, sql`now()`),
         eq(users.isActive, true),
+        eq(users.hasLogin, true),
       ),
     );
   if (!row) return null;
@@ -78,7 +79,7 @@ export async function resolveSession(db: Db, secret: string, token: string) {
   const permissions = await loadPermissions(db, row.user);
   const user: AuthUser = {
     id: row.user.id,
-    email: row.user.email,
+    email: row.user.email ?? '',
     group: row.user.group,
     isAdmin: row.user.isAdmin,
     firstName: row.user.firstName,

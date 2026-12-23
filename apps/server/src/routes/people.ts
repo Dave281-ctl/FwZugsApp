@@ -5,27 +5,43 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { requireUser, type AuthUser } from '../auth/session.js';
+import { requirePermission, requireUser, type AuthUser } from '../auth/session.js';
 import { audit, type Ctx } from '../context.js';
 import { ranks, sessions, users } from '../db/schema.js';
 import { emailSchema, HttpError, optionalText, parse, requiredText } from '../lib/http.js';
 import { processAvatar } from '../lib/images.js';
+import { contactMail } from '../lib/mailer.js';
+import { getSetting } from '../lib/settings.js';
 import { canAssignRank, editableFields, findPerson, listPeople, personDto } from '../lib/people.js';
 
 const AVATAR_NAME = /^[0-9a-f-]{36}\.webp$/;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
+const phoneSchema = optionalText(30).refine((v) => v === null || /^[+0-9 ()/-]+$/.test(v), {
+  message: 'nur Ziffern, Leerzeichen und + ( ) / -',
+});
+
+/** A person without login, entered by the Kader so lists and attendance are complete. */
+const contactSchema = z.object({
+  firstName: requiredText(60),
+  lastName: requiredText(60),
+  rankId: z.uuid(),
+  phone: phoneSchema.optional(),
+  drivingLicense: optionalText(200).optional(),
+  specialization: optionalText(200).optional(),
+  email: emailSchema.nullable().optional(),
+});
+
 const updateSchema = z
   .object({
     firstName: requiredText(60),
     lastName: requiredText(60),
-    phone: optionalText(30).refine((v) => v === null || /^[+0-9 ()/-]+$/.test(v), {
-      message: 'nur Ziffern, Leerzeichen und + ( ) / -',
-    }),
+    phone: phoneSchema,
     drivingLicense: optionalText(200),
     specialization: optionalText(200),
     rankId: z.uuid(),
-    email: emailSchema,
+    // Only contacts may be without
+    email: emailSchema.nullable(),
     group: z.enum(['kader', 'mannschaft']),
     isAdmin: z.boolean(),
     isActive: z.boolean(),
@@ -74,13 +90,10 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
       if (input.group === undefined) changes.group = rank.defaultGroup;
     }
 
-    if (input.email !== undefined && input.email !== target.email) {
-      const [taken] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(sql`lower(${users.email})`, input.email), ne(users.id, id)));
-      if (taken) throw new HttpError(409, 'Diese E-Mail-Adresse wird schon verwendet.');
+    if (input.email === null && target.hasLogin) {
+      throw new HttpError(400, 'Für das Login braucht es eine E-Mail-Adresse.');
     }
+    if (input.email && input.email !== target.email) await ensureFreeEmail(input.email, id);
 
     if (input.isAdmin === false || input.isActive === false) {
       if (id === actor.id && input.isActive === false) {
@@ -115,6 +128,81 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!updated) throw new HttpError(404, 'Person nicht gefunden');
     return personDto(updated.user, updated.rank, actor);
   });
+
+  app.post('/api/people', async (req) => {
+    const actor = requirePermission(req, 'users.invite');
+    const body = parse(contactSchema, req.body);
+    if (body.email) await ensureFreeEmail(body.email);
+    const [rank] = await db.select().from(ranks).where(eq(ranks.id, body.rankId));
+    if (!rank) throw new HttpError(400, 'Unbekannter Dienstgrad');
+    if (!canAssignRank(actor, rank))
+      throw new HttpError(403, 'Einen Kader-Dienstgrad darf nur das Kader vergeben.');
+    const [order] = await db
+      .select({ max: sql<number>`coalesce(max(${users.sortOrder}), 0)::int` })
+      .from(users);
+    const [created] = await db
+      .insert(users)
+      .values({
+        ...body,
+        email: body.email ?? null,
+        phone: body.phone ?? null,
+        drivingLicense: body.drivingLicense ?? null,
+        specialization: body.specialization ?? null,
+        group: rank.defaultGroup,
+        hasLogin: false,
+        sortOrder: (order?.max ?? 0) + 1,
+      })
+      .returning();
+    if (!created) throw new Error('Kontakt nicht gespeichert');
+    await audit(ctx, req, { action: 'contact.create', targetUserId: created.id });
+    return personDto(created, rank, actor);
+  });
+
+  /** Only contacts: a person with login is deactivated instead, so their data stays. */
+  app.delete('/api/people/:id', async (req) => {
+    requirePermission(req, 'users.invite');
+    const { id } = parse(z.object({ id: z.uuid() }), req.params);
+    const person = await findPerson(db, id);
+    if (!person) throw new HttpError(404, 'Person nicht gefunden');
+    if (person.user.hasLogin) {
+      throw new HttpError(400, 'Personen mit Login werden deaktiviert, nicht gelöscht.');
+    }
+    await db.delete(users).where(eq(users.id, id));
+    await removeAvatarFile(person.user.avatar);
+    await audit(ctx, req, {
+      action: 'contact.delete',
+      data: { name: [person.user.firstName, person.user.lastName].join(' ') },
+    });
+    return { ok: true };
+  });
+
+  /** One message by mail to a contact, e.g. instead of a chat message (no login, no push). */
+  app.post(
+    '/api/people/:id/mail',
+    { config: { rateLimit: { max: 20, timeWindow: 60 * 60 * 1000 } } },
+    async (req) => {
+      const actor = requireUser(req);
+      const { id } = parse(z.object({ id: z.uuid() }), req.params);
+      const { text } = parse(z.object({ text: requiredText(4000) }), req.body);
+      const person = await findPerson(db, id);
+      if (!person?.user.isActive) throw new HttpError(404, 'Person nicht gefunden');
+      if (person.user.hasLogin) throw new HttpError(400, 'Diese Person hat ein Login.');
+      if (!person.user.email)
+        throw new HttpError(400, 'Für diese Person ist keine E-Mail erfasst.');
+      const { appName } = await getSetting(db, 'branding');
+      const sender = [actor.firstName, actor.lastName].filter(Boolean).join(' ') || appName;
+      try {
+        await ctx.mailer.send({
+          to: person.user.email,
+          ...contactMail(appName, sender, text, actor.email || null),
+        });
+      } catch {
+        throw new HttpError(502, 'Die Mail konnte nicht verschickt werden.');
+      }
+      await audit(ctx, req, { action: 'contact.mail', targetUserId: id });
+      return { ok: true };
+    },
+  );
 
   app.put('/api/people/:id/avatar', async (req) => {
     const actor = requireUser(req);
@@ -172,6 +260,16 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
       throw new HttpError(403, 'Dafür fehlt dir die Berechtigung.');
     }
     return person;
+  }
+
+  async function ensureFreeEmail(email: string, exceptId?: string) {
+    const [taken] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(eq(sql`lower(${users.email})`, email), exceptId ? ne(users.id, exceptId) : undefined),
+      );
+    if (taken) throw new HttpError(409, 'Diese E-Mail-Adresse wird schon verwendet.');
   }
 
   async function ensureAnotherAdmin(exceptId: string) {

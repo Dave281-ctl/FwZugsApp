@@ -2,8 +2,8 @@
   import Avatar from '../components/Avatar.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
-  import { goBack } from '../lib/router.svelte';
-  import { app, displayName, loadMe } from '../lib/state.svelte';
+  import { goBack, navigate } from '../lib/router.svelte';
+  import { app, can as allowed, displayName, loadMe } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
   import type { CustomField, EditableField, FieldValue, Group, Person, Rank } from '../lib/types';
 
@@ -52,13 +52,14 @@
           drivingLicense: p.drivingLicense ?? '',
           specialization: p.specialization ?? '',
           rankId: p.rank?.id ?? '',
-          email: p.email,
+          email: p.email ?? '',
           group: p.group,
           isAdmin: p.isAdmin,
           isActive: p.isActive,
         };
         if (onboarding) return;
-        if (app.me?.isAdmin) loadGrants();
+        // A contact has no rights: it never logs in
+        if (app.me?.isAdmin && p.hasLogin) loadGrants();
         loadFields();
       })
       .catch((err: unknown) => (error = errorMessage(err)));
@@ -94,7 +95,8 @@
       if (f === 'rankId' && !value) continue;
       // Group: only send if the admin changed it, otherwise the rank's default applies
       if (f === 'group' && value === person.group) continue;
-      body[f] = value;
+      // A contact may be without e-mail
+      body[f] = f === 'email' && !person.hasLogin ? String(value).trim() || null : value;
     }
     try {
       await api.patch(`/api/people/${id}`, body);
@@ -109,6 +111,17 @@
       error = errorMessage(err);
     } finally {
       busy = false;
+    }
+  }
+
+  async function removeContact() {
+    if (!person || !confirm(`Kontakt «${displayName(person)}» löschen?`)) return;
+    try {
+      await api.del(`/api/people/${id}`);
+      showToast('Kontakt gelöscht');
+      navigate('/personen', { replace: true });
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
     }
   }
 
@@ -226,15 +239,19 @@
           />
         </label>
         <label class="field">
-          <span>E-Mail (Login)</span>
+          <span>{person.hasLogin ? 'E-Mail (Login)' : 'E-Mail'}</span>
           <input
             class="input"
             type="email"
-            required
+            required={person.hasLogin}
             disabled={!can('email')}
             bind:value={form.email}
           />
-          {#if !can('email')}<p class="hint">Die E-Mail-Adresse ändert nur ein Admin.</p>{/if}
+          {#if !person.hasLogin}
+            <p class="hint">Kontakt ohne Login. Mit E-Mail lässt sich eine Einladung schicken.</p>
+          {:else if !can('email')}
+            <p class="hint">Die E-Mail-Adresse ändert nur ein Admin.</p>
+          {/if}
         </label>
         {#each fields as f (f.id)}
           <label class="field">
@@ -316,6 +333,11 @@
       <div class="content">
         {#if error}<p class="error-text" role="alert">{error}</p>{/if}
         <button class="btn btn-primary btn-block" disabled={busy}>Speichern</button>
+        {#if !person.hasLogin && allowed('users.invite')}
+          <button type="button" class="btn btn-text btn-block" onclick={removeContact}>
+            Kontakt löschen
+          </button>
+        {/if}
       </div>
     </form>
   {:else if error}

@@ -60,7 +60,7 @@ export function applyBranding() {
 export function displayName(p: {
   firstName: string | null;
   lastName: string | null;
-  email?: string;
+  email?: string | null;
 }) {
   const name = [p.firstName, p.lastName].filter(Boolean).join(' ');
   return name || p.email || 'Unbekannt';

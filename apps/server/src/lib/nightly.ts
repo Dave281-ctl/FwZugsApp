@@ -15,9 +15,10 @@ export async function mailAdmins(ctx: Ctx, log: FastifyBaseLogger, title: string
   const admins = await ctx.db
     .select({ email: users.email })
     .from(users)
-    .where(and(eq(users.isAdmin, true), eq(users.isActive, true)));
+    .where(and(eq(users.isAdmin, true), eq(users.isActive, true), eq(users.hasLogin, true)));
   const { appName } = await getSetting(ctx.db, 'branding');
   for (const { email } of admins) {
+    if (!email) continue;
     await ctx.mailer
       .send({ to: email, subject: `${title} – ${appName}`, text: lines.join('\n') })
       .catch((err: unknown) => log.error({ err }, 'Mail an den Admin nicht verschickt'));

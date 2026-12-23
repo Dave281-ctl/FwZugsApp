@@ -5,6 +5,7 @@
   import { showToast } from '../lib/toast.svelte';
   import type { EventDetail, PersonRef, Todo } from '../lib/types';
   import CheckButton from './CheckButton.svelte';
+  import ContactHint from './ContactHint.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
 
@@ -69,10 +70,15 @@
     }
   }
 
+  /** A contact without login does not learn about the ToDo in the app. */
+  let unreached = $state<{ id: string; text: string } | null>(null);
+
   async function save(e: Event) {
     e.preventDefault();
     const x = edited;
     if (!x) return;
+    const before = todos.list.find((t) => t.id === x.id)?.assignee?.id ?? '';
+    const contact = people.find((p) => p.id === x.assigneeId && !p.hasLogin);
     const ok = await run(() =>
       api.put(`/api/todos/${x.id}`, {
         text: x.text,
@@ -80,7 +86,12 @@
         dueDate: x.dueDate || null,
       }),
     );
-    if (ok) edited = null;
+    if (!ok) return;
+    edited = null;
+    if (contact && contact.id !== before) {
+      const due = x.dueDate ? ` (bis ${formatDay(x.dueDate, today)})` : '';
+      unreached = { id: contact.id, text: `Neues ToDo für dich: ${x.text}${due}` };
+    }
   }
 
   async function remove() {
@@ -149,7 +160,9 @@
         <span>Wer</span>
         <select class="input" bind:value={edited.assigneeId}>
           <option value="">Niemand bestimmt</option>
-          {#each people as p (p.id)}<option value={p.id}>{displayName(p)}</option>{/each}
+          {#each people as p (p.id)}
+            <option value={p.id}>{displayName(p)}{p.hasLogin ? '' : ' (kein Login)'}</option>
+          {/each}
         </select>
       </label>
       <label class="field">
@@ -163,6 +176,10 @@
       </div>
     </form>
   </Sheet>
+{/if}
+
+{#if unreached}
+  <ContactHint ids={[unreached.id]} text={unreached.text} onclose={() => (unreached = null)} />
 {/if}
 
 <style>

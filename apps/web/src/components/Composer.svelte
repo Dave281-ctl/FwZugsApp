@@ -9,6 +9,7 @@
   import type { Attachment, ChatDetail, EventItem, Message } from '../lib/types';
   import Avatar from './Avatar.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
+  import ContactHint from './ContactHint.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
   import SwitchRow from './SwitchRow.svelte';
@@ -105,6 +106,9 @@
   const mentioned = () =>
     others.filter((p) => text.includes(`@${displayName(p)}`)).map((p) => p.id);
 
+  /** Mentioned contacts without login get nothing: offer a mail with the message instead. */
+  let unreached = $state<{ ids: string[]; text: string } | null>(null);
+
   // --- Files ---
 
   function choosePhotos() {
@@ -176,8 +180,10 @@
       });
       reset();
       onsent(message);
+      return true;
     } catch (err) {
       showToast(errorMessage(err), 'error');
+      return false;
     } finally {
       sending = false;
     }
@@ -198,12 +204,19 @@
       }
       return;
     }
-    await post({
+    const sent = text;
+    const contacts = others.filter((p) => !p.hasLogin && mentioned().includes(p.id));
+    const ok = await post({
       text,
       mentions: mentioned(),
       attachmentIds: files.flatMap((f) => f.done?.id ?? []),
     });
-    input?.focus();
+    if (ok && contacts.length > 0) {
+      unreached = {
+        ids: contacts.map((p) => p.id),
+        text: `${sent}\n\n(aus dem Chat «${chat.title}»)`,
+      };
+    } else input?.focus();
   }
 
   function keydown(e: KeyboardEvent) {
@@ -348,6 +361,10 @@
     </button>
   </div>
 </form>
+
+{#if unreached}
+  <ContactHint ids={unreached.ids} text={unreached.text} onclose={() => (unreached = null)} />
+{/if}
 
 {#if sheet === 'menu'}
   <Sheet title="Hinzufügen" onclose={() => (sheet = null)}>

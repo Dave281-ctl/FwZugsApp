@@ -1,5 +1,6 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
+  import ContactHint from '../components/ContactHint.svelte';
   import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
@@ -25,7 +26,14 @@
   let note = $state<Note | null>(null);
   let draft = $state<string | null>(null);
 
+  /** Contacts without login: the hint with mail and invitation instead of the chat. */
+  let hint = $state(false);
+
   async function writeTo() {
+    if (!person?.hasLogin) {
+      hint = true;
+      return;
+    }
     try {
       const chat = await api.post<{ id: string }>('/api/chats', { type: 'direct', userId: id });
       navigate(`/chats/${chat.id}`);
@@ -43,6 +51,10 @@
 
   function mention() {
     if (!person || !zugChat) return;
+    if (!person.hasLogin) {
+      hint = true;
+      return;
+    }
     startMention(zugChat.id, displayName(person));
     navigate(`/chats/${zugChat.id}`);
   }
@@ -106,6 +118,14 @@
       </p>
     </div>
 
+    {#if !person.hasLogin}
+      <div class="notice">
+        <strong>Kein Login.</strong>
+        {displayName(person)} wird in der App nicht benachrichtigt.
+        <button class="link" onclick={() => (hint = true)}>Benachrichtigen oder einladen</button>
+      </div>
+    {/if}
+
     <div class="actions">
       {#if person.phone}
         {#if buttons?.call}
@@ -138,12 +158,14 @@
           <span class="grow"><span class="sub">Natel</span><span>{person.phone}</span></span>
         </div>
       {/if}
-      <a class="list-item" href="mailto:{person.email}">
-        <span class="leading"><Icon name="mail" /></span>
-        <span class="grow">
-          <span class="sub">E-Mail</span><span class="title">{person.email}</span>
-        </span>
-      </a>
+      {#if person.email}
+        <a class="list-item" href="mailto:{person.email}">
+          <span class="leading"><Icon name="mail" /></span>
+          <span class="grow">
+            <span class="sub">E-Mail</span><span class="title">{person.email}</span>
+          </span>
+        </a>
+      {/if}
       <div class="list-item">
         <span class="leading"><Icon name="key" /></span>
         <span class="grow">
@@ -204,7 +226,24 @@
   {/if}
 </div>
 
+{#if hint && person}
+  <ContactHint ids={[person.id]} onclose={() => (hint = false)} />
+{/if}
+
 <style>
+  .link {
+    display: block;
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
   .head {
     display: flex;
     flex-direction: column;

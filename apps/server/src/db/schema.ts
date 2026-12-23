@@ -42,8 +42,10 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    /** Always stored in lower case; also the login. */
-    email: text('email').notNull(),
+    /** Always stored in lower case; also the login. Contacts may have none. */
+    email: text('email'),
+    /** false = contact only, entered by the Kader: listed, never notified, cannot log in. */
+    hasLogin: boolean('has_login').notNull().default(true),
     firstName: text('first_name'),
     lastName: text('last_name'),
     rankId: uuid('rank_id').references(() => ranks.id, { onDelete: 'restrict' }),

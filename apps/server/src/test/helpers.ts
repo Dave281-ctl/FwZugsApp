@@ -103,7 +103,7 @@ export async function createTestContext({ rateLimit = false } = {}) {
       })
       .returning();
     if (!user) throw new Error('Benutzer nicht angelegt');
-    return user;
+    return { ...user, email };
   }
 
   /** Runs the code login and returns the session cookie header. */

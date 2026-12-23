@@ -7,7 +7,7 @@
   import { startLive } from './lib/live';
   import { startPush, syncPush } from './lib/push.svelte';
   import { match, navigate, route, startRouter } from './lib/router.svelte';
-  import { app, loadConfig, loadMe, watchVersion } from './lib/state.svelte';
+  import { app, can, loadConfig, loadMe, watchVersion } from './lib/state.svelte';
   import { showToast } from './lib/toast.svelte';
   import Attendance from './pages/Attendance.svelte';
   import Absences from './pages/Absences.svelte';
@@ -32,6 +32,7 @@
   import People from './pages/People.svelte';
   import Person from './pages/Person.svelte';
   import PersonEdit from './pages/PersonEdit.svelte';
+  import NewContact from './pages/NewContact.svelte';
   import Placeholder from './pages/Placeholder.svelte';
   import Search from './pages/Search.svelte';
   import Admin from './pages/admin/Admin.svelte';
@@ -152,6 +153,8 @@
       <Chat id={chat.id} />
     {:else if route.path === '/personen'}
       <People />
+    {:else if route.path === '/personen/neu' && can('users.invite')}
+      <NewContact />
     {:else if personEdit}
       <PersonEdit id={personEdit.id} />
     {:else if person}
