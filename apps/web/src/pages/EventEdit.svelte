@@ -217,7 +217,9 @@
           {#if times.length > 0}
             <div class="presets" role="radiogroup" aria-label="Zeitvorlagen">
               {#each times as t (t.start + t.end)}
-                {@const active = form.startTime === t.start && form.endTime === (t.end ?? '')}
+                {const active = $derived(
+                  form.startTime === t.start && form.endTime === (t.end ?? ''),
+                )}
                 <button
                   type="button"
                   role="radio"

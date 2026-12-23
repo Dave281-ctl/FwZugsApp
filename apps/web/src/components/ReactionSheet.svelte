@@ -43,7 +43,7 @@
     {/each}
   </div>
   {#each sorted as r (r.person.id)}
-    {@const own = r.person.id === app.me?.id}
+    {const own = $derived(r.person.id === app.me?.id)}
     <svelte:element
       this={own ? 'button' : 'div'}
       class="list-item"

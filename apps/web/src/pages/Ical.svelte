@@ -108,7 +108,7 @@
     <h2 class="section-title">Dein Link</h2>
     <div class="card padded">
       {#if ical.url}
-        {@const url = ical.url}
+        {const url = $derived(ical.url)}
         <input
           class="input"
           readonly

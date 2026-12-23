@@ -469,7 +469,7 @@
               </span>
             </a>
           {:else}
-            {@const m = e.message}
+            {const m = $derived(e.message)}
             <MessageBubble
               message={m}
               first={e.first}
@@ -505,7 +505,7 @@
 </div>
 
 {#if menuFor}
-  {@const m = menuFor}
+  {const m = $derived(menuFor)}
   <Sheet
     onclose={() => {
       menuFor = null;
@@ -587,9 +587,9 @@
 {/if}
 
 {#if readersFor}
-  {@const seq = readersFor.seq}
-  {@const read = others.filter((p) => p.readSeq >= seq)}
-  {@const open = others.filter((p) => p.readSeq < seq)}
+  {const seq = $derived(readersFor.seq)}
+  {const read = $derived(others.filter((p) => p.readSeq >= seq))}
+  {const open = $derived(others.filter((p) => p.readSeq < seq))}
   <Sheet onclose={() => (readersFor = null)}>
     {#each [{ title: 'Gelesen von', people: read }, { title: 'Noch nicht gelesen', people: open }] as g (g.title)}
       {#if g.people.length > 0}

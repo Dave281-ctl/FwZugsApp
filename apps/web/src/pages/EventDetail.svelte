@@ -455,7 +455,7 @@
 </div>
 
 {#if answering}
-  {@const p = answering}
+  {const p = $derived(answering)}
   <Sheet title="Teilnahme von {displayName(p)}" onclose={() => (answering = null)}>
     <div class="content answers">
       {#each ANSWERS as [value, label] (value)}

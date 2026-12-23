@@ -79,7 +79,7 @@
   {:else}
     <div class="card">
       {#each filtered as p (p.id)}
-        {@const rest = (admin ? adminLine(p) : [subline(p)]).filter(Boolean).join(' · ')}
+        {const rest = $derived((admin ? adminLine(p) : [subline(p)]).filter(Boolean).join(' · '))}
         <div class={['list-item person', { inactive: !p.isActive }]}>
           <a
             class="person-link"

@@ -112,18 +112,20 @@
 {:else if !app.me.onboarded}
   <Onboarding />
 {:else}
-  {@const person = match<'id'>('/personen/:id')}
-  {@const personEdit = match<'id'>('/personen/:id/bearbeiten')}
-  {@const eventEdit = match<'id'>('/termine/:id/bearbeiten')}
-  {@const event = match<'id'>('/termine/:id')}
-  {@const eventTodo = match<'id' | 'todo'>('/termine/:id/todo/:todo')}
-  {@const attendance = match<'id'>('/termine/:id/praesenz')}
-  {@const eventMedia = match<'id'>('/termine/:id/medien')}
-  {@const chat = chatOn ? match<'id'>('/chats/:id') : null}
-  {@const chatMessage = chatOn ? match<'id' | 'message'>('/chats/:id/nachricht/:message') : null}
-  {@const chatInfo = chatOn ? match<'id'>('/chats/:id/info') : null}
-  {@const chatMedia = chatOn ? match<'id'>('/chats/:id/medien') : null}
-  {@const inChat = Boolean(chatMessage || (chat && chat.id !== 'neu'))}
+  {const person = $derived(match<'id'>('/personen/:id'))}
+  {const personEdit = $derived(match<'id'>('/personen/:id/bearbeiten'))}
+  {const eventEdit = $derived(match<'id'>('/termine/:id/bearbeiten'))}
+  {const event = $derived(match<'id'>('/termine/:id'))}
+  {const eventTodo = $derived(match<'id' | 'todo'>('/termine/:id/todo/:todo'))}
+  {const attendance = $derived(match<'id'>('/termine/:id/praesenz'))}
+  {const eventMedia = $derived(match<'id'>('/termine/:id/medien'))}
+  {const chat = $derived(chatOn ? match<'id'>('/chats/:id') : null)}
+  {const chatMessage = $derived(
+    chatOn ? match<'id' | 'message'>('/chats/:id/nachricht/:message') : null,
+  )}
+  {const chatInfo = $derived(chatOn ? match<'id'>('/chats/:id/info') : null)}
+  {const chatMedia = $derived(chatOn ? match<'id'>('/chats/:id/medien') : null)}
+  {const inChat = $derived(Boolean(chatMessage || (chat && chat.id !== 'neu')))}
   {#key route.path}
     {#if route.path === '/termine'}
       <Events />
