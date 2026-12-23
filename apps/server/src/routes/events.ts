@@ -1,7 +1,7 @@
 import { and, eq, gte, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { can, requirePermission, requireUser } from '../auth/session.js';
+import { can, requirePermission, requireUser, type AuthUser } from '../auth/session.js';
 import { audit, type Ctx } from '../context.js';
 import { eventCategories, eventParticipants, events, users } from '../db/schema.js';
 import { addDays, isRealDate, nextBirthday, todayIn } from '../lib/dates.js';
@@ -185,6 +185,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
         ...personRef(p),
         group: p.user.group,
         status: p.status,
+        canSet: !isOver(e.event, today()) && mayRespondFor(viewer, p.user),
         ...(kaderArea || canEdit ? { eventKader: p.eventKader } : {}),
       })),
       // The Mannschaft gets no hint that there is a Kader area
@@ -309,6 +310,42 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
         target: [eventParticipants.eventId, eventParticipants.userId],
         set: { status, updatedAt: new Date() },
       });
+    return { ok: true };
+  });
+
+  /** Kader for the Mannschaft, the admin for everyone; the own answer goes the usual way. */
+  function mayRespondFor(viewer: AuthUser, user: { id: string; group: string; isAdmin: boolean }) {
+    if (viewer.id === user.id) return false;
+    if (viewer.isAdmin) return true;
+    return can(viewer, 'events.respondFor') && user.group === 'mannschaft' && !user.isAdmin;
+  }
+
+  app.put('/api/events/:id/participants/:userId/status', async (req) => {
+    const viewer = requireUser(req);
+    const { id, userId } = parse(z.object({ id: z.uuid(), userId: z.uuid() }), req.params);
+    const { status } = parse(
+      z.object({ status: z.enum(['offen', 'dabei', 'abgemeldet']) }),
+      req.body,
+    );
+    const e = await requireEvent(ctx, viewer, id);
+    const p = participantOf(e, userId);
+    if (!p) throw new HttpError(404, 'Diese Person ist zu diesem Termin nicht eingeladen.');
+    if (!mayRespondFor(viewer, p.user)) {
+      throw new HttpError(403, 'Die Teilnahme dieser Person kannst du nicht setzen.');
+    }
+    if (isOver(e.event, today())) throw new HttpError(400, 'Dieser Termin ist schon vorbei.');
+    await db
+      .insert(eventParticipants)
+      .values({ eventId: id, userId, status })
+      .onConflictDoUpdate({
+        target: [eventParticipants.eventId, eventParticipants.userId],
+        set: { status, updatedAt: new Date() },
+      });
+    await audit(ctx, req, {
+      action: 'event.respondFor',
+      targetUserId: userId,
+      data: { event: e.event.title, status },
+    });
     return { ok: true };
   });
 

@@ -273,7 +273,13 @@ export interface EventDetail extends EventItem {
   /** Guests on the attendance list; null: there is none. */
   visitors: number | null;
   canEdit: boolean;
-  participants: (PersonRef & { group: Group; status: Status; eventKader?: boolean })[];
+  participants: (PersonRef & {
+    group: Group;
+    status: Status;
+    eventKader?: boolean;
+    /** The viewer may set the answer (Kader for the Mannschaft, admin for all). */
+    canSet: boolean;
+  })[];
   teamPdf: DocumentInfo | null;
   canEditTeamPdf: boolean;
   kaderArea?: {
