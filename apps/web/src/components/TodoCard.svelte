@@ -25,7 +25,7 @@
 
 <div class="todo" class:done>
   <CheckButton checked={done} label={`«${todo.text}» erledigt`} onclick={toggle} />
-  <a class="grow" href="/termine/{todo.eventId}">
+  <a class="grow" href="/termine/{todo.eventId}/todo/{todo.id}">
     <span class="text">{todo.text}</span>
     <span class="sub">
       <span class:late>

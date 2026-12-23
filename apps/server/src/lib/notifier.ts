@@ -515,7 +515,7 @@ export class Notifier {
     return {
       title: more ? `${open.length} neue ToDos` : `Neues ToDo: ${first.todo.text}`,
       body: due && !more ? `bis ${dayText(due)} · ${first.event.title}` : first.event.title,
-      url: `/termine/${first.event.id}`,
+      url: more ? `/termine/${first.event.id}` : `/termine/${first.event.id}/todo/${first.todo.id}`,
       back: '/termine',
     };
   }

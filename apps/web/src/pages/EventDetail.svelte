@@ -16,7 +16,8 @@
   import { showToast } from '../lib/toast.svelte';
   import type { EventDetail, EventThread, Status } from '../lib/types';
 
-  let { id }: { id: string } = $props();
+  /** todo: ToDo to show, e.g. from the event list. */
+  let { id, todo }: { id: string; todo?: string } = $props();
 
   let event = $state<EventDetail | null>(null);
   let error = $state('');
@@ -276,7 +277,7 @@
     {#if event.todos && !event.kaderArea && (event.todos.canManage || event.todos.list.length > 0)}
       <h2 class="section-title">{event.todos.canManage ? 'ToDos' : 'Deine ToDos'}</h2>
       <div class="content todos">
-        <TodoList eventId={id} todos={event.todos} onchange={load} />
+        <TodoList eventId={id} todos={event.todos} target={todo} onchange={load} />
       </div>
     {/if}
 
@@ -364,7 +365,7 @@
         {/if}
         {#if event.todos && (event.todos.canManage || event.todos.list.length > 0)}
           <h3>ToDos</h3>
-          <TodoList eventId={id} todos={event.todos} onchange={load} />
+          <TodoList eventId={id} todos={event.todos} target={todo} onchange={load} />
         {/if}
         <h3>Notizen</h3>
         {#if editingNotes}
