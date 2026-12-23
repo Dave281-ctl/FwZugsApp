@@ -26,8 +26,13 @@ export type EditableField = (typeof BASE_FIELDS)[number] | (typeof ADMIN_FIELDS)
  */
 export function editableFields(
   actor: AuthUser,
-  target: Pick<UserRow, 'id' | 'group' | 'isAdmin'>,
+  target: Pick<UserRow, 'id' | 'group' | 'isAdmin' | 'hasLogin'>,
 ): Set<EditableField> {
+  // A contact never logs in: admin right and deactivation make no sense
+  if (!target.hasLogin) {
+    if (actor.isAdmin) return new Set([...BASE_FIELDS, 'rankId', 'email', 'group']);
+    if (can(actor, 'users.invite')) return new Set([...BASE_FIELDS, 'rankId', 'email']);
+  }
   if (actor.isAdmin) return new Set([...BASE_FIELDS, ...ADMIN_FIELDS]);
   if (actor.id === target.id) return new Set(BASE_FIELDS);
   if (can(actor, 'people.editMannschaft') && target.group === 'mannschaft' && !target.isAdmin) {
@@ -53,6 +58,7 @@ export function personDto(user: UserRow, rank: RankRow | null, viewer?: AuthUser
     group: user.group,
     isAdmin: user.isAdmin,
     isActive: user.isActive,
+    hasLogin: user.hasLogin,
     sortOrder: user.sortOrder,
     rank: rank ? { id: rank.id, name: rank.name, short: rank.short } : null,
     avatarUrl: user.avatar ? `/api/avatars/${user.avatar}` : null,

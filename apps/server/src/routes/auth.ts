@@ -41,7 +41,13 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx) {
       const [user] = await db
         .select({ id: users.id })
         .from(users)
-        .where(and(eq(sql`lower(${users.email})`, email), eq(users.isActive, true)));
+        .where(
+          and(
+            eq(sql`lower(${users.email})`, email),
+            eq(users.isActive, true),
+            eq(users.hasLogin, true),
+          ),
+        );
 
       if (user) {
         const [recent] = await db
@@ -150,7 +156,13 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx) {
       const [user] = await db
         .select()
         .from(users)
-        .where(and(eq(sql`lower(${users.email})`, body.email), eq(users.isActive, true)));
+        .where(
+          and(
+            eq(sql`lower(${users.email})`, body.email),
+            eq(users.isActive, true),
+            eq(users.hasLogin, true),
+          ),
+        );
       if (!user) return fail('Benutzer inaktiv');
 
       const token = await createSession(

@@ -195,6 +195,7 @@ export function personRef(p: Pick<Participant, 'user' | 'rank'>) {
     lastName: p.user.lastName,
     avatarUrl: p.user.avatar ? `/api/avatars/${p.user.avatar}` : null,
     rankShort: p.rank?.short ?? null,
+    hasLogin: p.user.hasLogin,
   };
 }
 

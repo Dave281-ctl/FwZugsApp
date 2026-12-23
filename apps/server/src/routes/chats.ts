@@ -221,6 +221,13 @@ export function registerChatRoutes(app: FastifyInstance, ctx: Ctx, live: Live) {
     if (body.type === 'direct') {
       if (body.userId === viewer.id) throw new HttpError(400, 'Das bist du selbst.');
       await requireActive([body.userId]);
+      const [other] = await db
+        .select({ hasLogin: users.hasLogin })
+        .from(users)
+        .where(eq(users.id, body.userId));
+      if (!other?.hasLogin) {
+        throw new HttpError(400, 'Diese Person hat kein Login und kann hier nicht chatten.');
+      }
       const directKey = [viewer.id, body.userId].sort().join(':');
       return db.transaction(async (tx) => {
         const [created] = await tx

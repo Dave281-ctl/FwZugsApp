@@ -23,7 +23,9 @@
       <Avatar person={p} size={36} />
       <span class="grow">
         <span class="title">{displayName(p)}</span>
-        <span class="sub">{p.rank?.name ?? ''}</span>
+        <span class="sub">
+          {[p.rank?.name, p.hasLogin ? '' : 'Kein Login'].filter(Boolean).join(' · ')}
+        </span>
       </span>
       <input
         type="checkbox"

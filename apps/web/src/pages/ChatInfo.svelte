@@ -88,6 +88,8 @@
       showToast(errorMessage(err), 'error');
     }
   }
+
+  const withoutLogin = $derived(chat?.members.filter((m) => !m.hasLogin).length ?? 0);
 </script>
 
 <div class="page">
@@ -123,6 +125,12 @@
 
     {#if chat.type !== 'direct'}
       <h2 class="section-title">{chat.members.length} Personen</h2>
+      {#if withoutLogin > 0}
+        <p class="notice">
+          {withoutLogin === 1 ? '1 Person hat' : `${withoutLogin} Personen haben`} kein Login und
+          {withoutLogin === 1 ? 'bekommt' : 'bekommen'} von diesem Chat nichts mit.
+        </p>
+      {/if}
       <div class="card">
         {#if chat.canManage && !adding}
           <button class="list-item" onclick={openAdd}>
@@ -130,9 +138,12 @@
           </button>
         {/if}
         {#each chat.members as p (p.id)}
-          <div class="list-item">
+          <div class="list-item" class:contact={!p.hasLogin}>
             <Avatar person={p} size={36} />
-            <span class="grow"><span class="title">{displayName(p)}</span></span>
+            <span class="grow">
+              <span class="title">{displayName(p)}</span>
+              {#if !p.hasLogin}<span class="sub">Kein Login · wird nicht benachrichtigt</span>{/if}
+            </span>
             {#if chat.isOwner && p.id !== app.me?.id}
               <button
                 class="icon-btn"
@@ -172,6 +183,16 @@
 </div>
 
 <style>
+  /* Contacts without login read nothing: they must not look informed */
+  .contact {
+    background: var(--surface-2);
+  }
+
+  .contact :global(.avatar),
+  .contact .title {
+    opacity: 0.6;
+  }
+
   .head {
     display: flex;
     flex-direction: column;

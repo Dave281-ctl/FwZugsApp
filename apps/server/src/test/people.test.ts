@@ -29,6 +29,77 @@ describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
     };
   }
 
+  it('Kontakt ohne Login: erfassen, kein Login, kein Direktchat, Mail, Einladung', async () => {
+    const { kader, kaderCookie, sdtCookie } = await setup();
+    const gfr = await t.rank('Gfr');
+    const body = { firstName: 'Kurt', lastName: 'Kontakt', rankId: gfr.id, phone: '079 123 45 67' };
+    expect((await t.post('/api/people', body, sdtCookie)).statusCode).toBe(403);
+
+    // Without e-mail
+    const plain = await t.post('/api/people', body, kaderCookie);
+    expect(plain.statusCode).toBe(200);
+    expect(plain.json()).toMatchObject({ hasLogin: false, email: null, group: 'mannschaft' });
+    const plainId = (plain.json() as { id: string }).id;
+    const mailPlain = await t.post(`/api/people/${plainId}/mail`, { text: 'Hoi' }, kaderCookie);
+    expect(mailPlain.statusCode).toBe(400);
+
+    const created = await t.post(
+      '/api/people',
+      { ...body, firstName: 'Klara', email: 'Klara@Example.ch' },
+      kaderCookie,
+    );
+    const { id } = created.json() as { id: string };
+    const people = (await t.get('/api/people', sdtCookie)).json() as { id: string }[];
+    expect(people.map((p) => p.id)).toEqual(expect.arrayContaining([id, plainId]));
+
+    // No login code for a contact
+    const before = t.mails.length;
+    await t.post('/api/auth/request-code', { email: 'klara@example.ch' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(t.mails.length).toBe(before);
+
+    const direct = await t.post('/api/chats', { type: 'direct', userId: id }, sdtCookie);
+    expect(direct.statusCode).toBe(400);
+    const group = await t.post(
+      '/api/chats',
+      { type: 'group', name: 'Gruppe', userIds: [id] },
+      kaderCookie,
+    );
+    expect(group.statusCode).toBe(200);
+    const chatId = (group.json() as { id: string }).id;
+    const chat = (await t.get(`/api/chats/${chatId}`, kaderCookie)).json() as {
+      members: { id: string; hasLogin: boolean }[];
+    };
+    expect(chat.members.find((m) => m.id === id)?.hasLogin).toBe(false);
+
+    const mail = await t.post(`/api/people/${id}/mail`, { text: 'Übung morgen' }, kaderCookie);
+    expect(mail.statusCode).toBe(200);
+    expect(t.mails.at(-1)).toMatchObject({ to: 'klara@example.ch', replyTo: kader.email });
+    expect(t.mails.at(-1)?.text).toContain('Übung morgen');
+
+    // The invitation turns the very same entry into an account
+    const invite = await t.post(
+      '/api/invitations',
+      { email: 'klara@example.ch', firstName: 'Klara', lastName: 'Kontakt', rankId: gfr.id },
+      kaderCookie,
+    );
+    expect(invite.statusCode).toBe(200);
+    const token = (invite.json() as { link: string }).link.split('/einladung/')[1] ?? '';
+    const accept = await t.post(`/api/invite/${token}/accept`, {
+      firstName: 'Klara',
+      lastName: 'Kontakt',
+    });
+    expect(accept.statusCode).toBe(200);
+    const me = (await t.get('/api/me', cookieOf(accept))).json();
+    expect(me).toMatchObject({ id, hasLogin: true, phone: '079 123 45 67' });
+
+    // Only contacts can be deleted
+    expect((await t.send('DELETE', `/api/people/${id}`, {}, kaderCookie)).statusCode).toBe(400);
+    expect((await t.send('DELETE', `/api/people/${plainId}`, {}, kaderCookie)).statusCode).toBe(
+      200,
+    );
+  });
+
   it('Einladung: Kader lädt ein, die Person nimmt an und ist sofort angemeldet', async () => {
     const { kaderCookie } = await setup();
     const gfr = await t.rank('Gfr');

@@ -6,6 +6,8 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /** Answers go to this person instead of the app's sender address. */
+  replyTo?: string;
 }
 
 export interface Mailer {
@@ -47,6 +49,26 @@ export function loginCodeMail(appName: string, code: string): Omit<MailMessage, 
       'Der Code ist 10 Minuten gültig.',
       'Hast du keinen Code angefordert? Dann kannst du diese Mail ignorieren.',
     ].join('\n'),
+  };
+}
+
+/** A single message to a contact without login (instead of a chat message or push). */
+export function contactMail(
+  appName: string,
+  sender: string,
+  text: string,
+  replyTo: string | null,
+): Omit<MailMessage, 'to'> {
+  return {
+    subject: `Nachricht von ${sender} – ${appName}`,
+    text: [
+      text,
+      '',
+      '–',
+      `${sender} hat dir diese Nachricht über ${appName} geschickt. Du hast dort noch keinen Zugang.`,
+      ...(replyTo ? [`Antworten: direkt auf diese Mail (geht an ${sender}).`] : []),
+    ].join('\n'),
+    ...(replyTo ? { replyTo } : {}),
   };
 }
 

@@ -3,7 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
-  import { app, displayName } from '../lib/state.svelte';
+  import { app, can, displayName } from '../lib/state.svelte';
   import type { Person } from '../lib/types';
 
   /** Admin view: also shows deactivated persons and opens the edit page. */
@@ -37,10 +37,23 @@
   });
 
   const subline = (p: Person) => [p.specialization, p.drivingLicense].filter(Boolean).join(' · ');
+  const adminLine = (p: Person) => [
+    p.group === 'kader' ? 'Kader' : 'Mannschaft',
+    p.isAdmin ? 'Admin' : '',
+    p.isActive ? '' : 'deaktiviert',
+  ];
 </script>
 
 <div class="page">
-  <TopBar title={admin ? 'Benutzer' : 'Personen'} back={admin ? '/admin' : undefined} />
+  <TopBar title={admin ? 'Benutzer' : 'Personen'} back={admin ? '/admin' : undefined}>
+    {#snippet actions()}
+      {#if can('users.invite')}
+        <a class="icon-btn" href="/personen/neu" aria-label="Kontakt erfassen">
+          <Icon name="plus" />
+        </a>
+      {/if}
+    {/snippet}
+  </TopBar>
 
   <div class="content">
     <input
@@ -58,7 +71,8 @@
   {:else}
     <div class="card">
       {#each filtered as p (p.id)}
-        <div class="list-item person" class:inactive={!p.isActive}>
+        {@const rest = (admin ? adminLine(p) : [subline(p)]).filter(Boolean).join(' · ')}
+        <div class="list-item person" class:inactive={!p.isActive} class:contact={!p.hasLogin}>
           <a
             class="person-link"
             href={admin ? `/personen/${p.id}/bearbeiten` : `/personen/${p.id}`}
@@ -70,13 +84,9 @@
                 {displayName(p)}
               </span>
               <span class="sub">
-                {#if admin}
-                  {p.group === 'kader' ? 'Kader' : 'Mannschaft'}{p.isAdmin
-                    ? ' · Admin'
-                    : ''}{p.isActive ? '' : ' · deaktiviert'}
-                {:else}
-                  {subline(p)}
-                {/if}
+                {#if !p.hasLogin}<span class="no-login">Kein Login</span>{rest
+                    ? ' · '
+                    : ''}{/if}{rest}
               </span>
             </span>
           </a>
@@ -112,5 +122,18 @@
 
   .inactive {
     opacity: 0.5;
+  }
+
+  /* Contacts without login: listed, but clearly not reachable in the app */
+  .contact {
+    background: var(--surface-2);
+  }
+
+  .contact .person-link {
+    opacity: 0.6;
+  }
+
+  .no-login {
+    font-weight: 600;
   }
 </style>
