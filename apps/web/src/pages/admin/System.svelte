@@ -90,7 +90,7 @@
   {#if error}
     <p class="empty error-text">{error}</p>
   {:else if info}
-    {@const u = info.updates}
+    {const u = $derived(info.updates)}
     <h2 class="section-title">Version</h2>
     <div class="card">
       <div class="list-item">

@@ -137,7 +137,7 @@
         </div>
       {/if}
       {#if current}
-        {@const id = current.id}
+        {const id = $derived(current.id)}
         <label class="btn btn-outline">
           Eigenes Symbol wählen
           <input type="file" accept="image/*" hidden onchange={(e) => uploadIcon(e, id)} />
