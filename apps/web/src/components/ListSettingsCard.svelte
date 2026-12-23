@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app } from '../lib/state.svelte';
+  import { app, can } from '../lib/state.svelte';
   import type { ListSettings } from '../lib/types';
   import SwitchRow from './SwitchRow.svelte';
 
@@ -21,6 +21,14 @@
       label="Meine ToDos"
       hint="Solche mit Fälligkeitsdatum"
       bind:checked={list.todos}
+      {onchange}
+    />
+  {/if}
+  {#if can('people.birthdays')}
+    <SwitchRow
+      label="Geburtstage"
+      hint="Der nächsten zwei Wochen"
+      bind:checked={list.birthdays}
       {onchange}
     />
   {/if}

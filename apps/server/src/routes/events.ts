@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { can, requirePermission, requireUser } from '../auth/session.js';
 import { audit, type Ctx } from '../context.js';
 import { eventCategories, eventParticipants, events, users } from '../db/schema.js';
-import { isRealDate, todayIn } from '../lib/dates.js';
+import { addDays, isRealDate, nextBirthday, todayIn } from '../lib/dates.js';
 import {
   canEditEvent,
   eventDto,
@@ -30,6 +30,9 @@ import { openTodosOf, todosOfEvent } from '../lib/todos.js';
 import { filesOfEvent, removeFiles } from '../lib/files.js';
 import type { Notifier } from '../lib/notifier.js';
 import { HttpError, optionalText, parse, requiredText } from '../lib/http.js';
+
+/** How far ahead the event list shows birthdays. */
+const BIRTHDAY_DAYS = 14;
 
 const idParam = z.object({ id: z.uuid() });
 const day = z.string().refine(isRealDate, 'kein gültiges Datum');
@@ -76,6 +79,31 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
   const { db, config } = ctx;
   const today = () => todayIn(config.TZ);
 
+  /** Birthdays of the next two weeks, for those who may see them (plan: Kader). */
+  async function birthdays(today: string) {
+    const until = addDays(today, BIRTHDAY_DAYS - 1);
+    const rows = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.isActive, true), isNotNull(users.birthDate)));
+    return rows
+      .flatMap((u) => {
+        const date = nextBirthday(u.birthDate!, today);
+        if (date > until) return [];
+        return [
+          {
+            id: u.id,
+            firstName: u.firstName,
+            lastName: u.lastName,
+            avatarUrl: u.avatar ? `/api/avatars/${u.avatar}` : null,
+            date,
+            age: Number(date.slice(0, 4)) - Number(u.birthDate!.slice(0, 4)),
+          },
+        ];
+      })
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
   app.get('/api/events/mine', async (req) => {
     const viewer = requireUser(req);
     const { past } = parse(z.object({ past: z.enum(['0', '1']).default('0') }), req.query);
@@ -94,6 +122,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
     const sorted = past === '1' ? sortByDate(mine).reverse().slice(0, 100) : sortForList(mine, t);
     return {
       today: t,
+      birthdays: past === '1' || !can(viewer, 'people.birthdays') ? [] : await birthdays(t),
       events: sorted.map((e) => eventDto(viewer, e, t)),
       // Only with a due date (plan 8.1); overdue ones stay until they are done
       todos:

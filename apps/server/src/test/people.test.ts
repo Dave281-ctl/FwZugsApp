@@ -29,6 +29,34 @@ describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
     };
   }
 
+  it('Geburtsdatum: nur selbst, Admin und Kader sehen es, das Kader in der Terminliste', async () => {
+    const { sdt, kaderCookie, sdtCookie } = await setup();
+    const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(5, 10);
+    const birthDate = `1995-${soon}`;
+    const own = await t.send('PATCH', `/api/people/${sdt.id}`, { birthDate }, sdtCookie);
+    expect(own.statusCode).toBe(200);
+    expect(own.json()).toMatchObject({ birthDate });
+    const future = await t.send(
+      'PATCH',
+      `/api/people/${sdt.id}`,
+      { birthDate: '2999-01-01' },
+      sdtCookie,
+    );
+    expect(future.statusCode).toBe(400);
+
+    const other = await t.createUser('gfr@example.ch', { rank: 'Gfr' });
+    const gfrCookie = await t.login(other.email);
+    expect((await t.get(`/api/people/${sdt.id}`, gfrCookie)).json()).toMatchObject({
+      birthDate: null,
+    });
+    expect((await t.get(`/api/people/${sdt.id}`, kaderCookie)).json()).toMatchObject({ birthDate });
+
+    type List = { birthdays: { id: string; age: number }[] };
+    const list = async (cookie: string) => (await t.get('/api/events/mine', cookie)).json<List>();
+    expect((await list(kaderCookie)).birthdays).toMatchObject([{ id: sdt.id }]);
+    expect((await list(gfrCookie)).birthdays).toEqual([]);
+  });
+
   it('Kontakt ohne Login: erfassen, kein Login, kein Direktchat, Mail, Einladung', async () => {
     const { kader, kaderCookie, sdtCookie } = await setup();
     const gfr = await t.rank('Gfr');

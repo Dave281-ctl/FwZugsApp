@@ -17,6 +17,7 @@ export const PERMISSIONS = {
   'users.invite': 'Benutzer einladen',
   'people.editMannschaft': 'Personendaten der Mannschaft bearbeiten',
   'people.kaderNotes': 'Kader-Bemerkungen zu Personen',
+  'people.birthdays': 'Geburtstage sehen (auch in der Terminliste)',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;

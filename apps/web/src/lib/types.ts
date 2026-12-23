@@ -16,6 +16,7 @@ export type EditableField =
   | 'lastName'
   | 'phone'
   | 'drivingLicense'
+  | 'birthDate'
   | 'specialization'
   | 'rankId'
   | 'email'
@@ -32,6 +33,8 @@ export interface Person {
   phone: string | null;
   drivingLicense: string | null;
   specialization: string | null;
+  /** Only for the person, admins and who may see birthdays. */
+  birthDate: string | null;
   group: Group;
   isAdmin: boolean;
   isActive: boolean;
@@ -156,6 +159,19 @@ export interface ListSettings {
   location: boolean;
   status: boolean;
   todos: boolean;
+  /** Only for those who may see birthdays. */
+  birthdays: boolean;
+}
+
+/** A birthday in the event list (people.birthdays). */
+export interface Birthday {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  avatarUrl: string | null;
+  /** The day of the birthday. */
+  date: string;
+  age: number;
 }
 
 export interface Category {

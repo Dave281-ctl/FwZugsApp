@@ -55,6 +55,8 @@ export const users = pgTable(
     phone: text('phone'),
     drivingLicense: text('driving_license'),
     specialization: text('specialization'),
+    /** Only the person, admins and who may see birthdays (people.birthdays) see it. */
+    birthDate: date('birth_date', { mode: 'string' }),
     /** File name below UPLOAD_DIR/avatars. */
     avatar: text('avatar'),
     /** Admin-defined order (plan 3.1), used everywhere persons are listed. */

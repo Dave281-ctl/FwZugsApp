@@ -2,6 +2,7 @@
   import Avatar from '../components/Avatar.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
+  import { localToday } from '../lib/format';
   import { goBack, navigate } from '../lib/router.svelte';
   import { app, can as allowed, displayName, loadMe } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
@@ -21,6 +22,7 @@
     phone: '',
     drivingLicense: '',
     specialization: '',
+    birthDate: '',
     rankId: '',
     email: '',
     group: 'mannschaft' as Group,
@@ -51,6 +53,7 @@
           phone: p.phone ?? '',
           drivingLicense: p.drivingLicense ?? '',
           specialization: p.specialization ?? '',
+          birthDate: p.birthDate ?? '',
           rankId: p.rank?.id ?? '',
           email: p.email ?? '',
           group: p.group,
@@ -96,7 +99,10 @@
       // Group: only send if the admin changed it, otherwise the rank's default applies
       if (f === 'group' && value === person.group) continue;
       // A contact may be without e-mail
-      body[f] = f === 'email' && !person.hasLogin ? String(value).trim() || null : value;
+      body[f] =
+        (f === 'email' && !person.hasLogin) || f === 'birthDate'
+          ? String(value).trim() || null
+          : value;
     }
     try {
       await api.patch(`/api/people/${id}`, body);
@@ -219,6 +225,18 @@
             disabled={!can('phone')}
             bind:value={form.phone}
           />
+        </label>
+        <label class="field">
+          <span>Geburtsdatum</span>
+          <input
+            class="input"
+            type="date"
+            min="1900-01-01"
+            max={localToday()}
+            disabled={!can('birthDate')}
+            bind:value={form.birthDate}
+          />
+          <p class="hint">Sichtbar nur für die Person selbst, das Kader und die Admins.</p>
         </label>
         <label class="field">
           <span>Fahrberechtigung</span>

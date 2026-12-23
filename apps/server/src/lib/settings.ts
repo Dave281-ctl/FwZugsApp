@@ -37,6 +37,7 @@ export const listSettingsSchema = z.object({
   location: z.boolean().default(false),
   status: z.boolean().default(true),
   todos: z.boolean().default(true),
+  birthdays: z.boolean().default(true),
 });
 
 /** Plan 10.3: the buttons on the page of a person, for everyone. */

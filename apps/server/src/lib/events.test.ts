@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, isRealDate, todayIn, zonedToUtc } from './dates.js';
+import { addDays, daysBetween, isRealDate, nextBirthday, todayIn, zonedToUtc } from './dates.js';
 import {
   sortForList,
   urgencyOf,
@@ -123,5 +123,13 @@ describe('Kalender-Abo', () => {
     const ics = build({ title: 'Ü'.repeat(100), date: '2027-03-05' });
     expect(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75)).toBe(true);
     expect(ics.replaceAll('\r\n ', '')).toContain('Ü'.repeat(100));
+  });
+
+  it('nächster Geburtstag, auch am 29. Februar', () => {
+    expect(nextBirthday('1990-05-10', '2026-05-10')).toBe('2026-05-10');
+    expect(nextBirthday('1990-05-10', '2026-05-11')).toBe('2027-05-10');
+    expect(nextBirthday('1990-12-31', '2026-12-23')).toBe('2026-12-31');
+    expect(nextBirthday('2000-02-29', '2026-01-01')).toBe('2026-02-28');
+    expect(nextBirthday('2000-02-29', '2027-03-01')).toBe('2028-02-29');
   });
 });
