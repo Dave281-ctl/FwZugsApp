@@ -45,6 +45,8 @@ Für Push-Mitteilungen muss das NAS ins Internet kommen (Dienste von Google, App
 
 ## Updates
 
+Die App fragt selbst bei GitHub nach neuen Versionen: kurz nach dem Start, danach alle 6 Stunden und mit **Admin → System → Nach Updates suchen**. Eine neue Version steht dann dort, auch ohne Updater. Installieren kann die App sich aber nicht selbst: Dafür braucht es den Updater (unten) oder ein Update von Hand. Wer die Abfrage nicht will, setzt in der `.env` `UPDATE_CHECK=false`.
+
 ### Automatisch
 
 Der Updater installiert neue Versionen nachts um 03:00. Einmalig einschalten:

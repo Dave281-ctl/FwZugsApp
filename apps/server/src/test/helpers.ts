@@ -44,6 +44,7 @@ export async function createTestContext({ rateLimit = false } = {}) {
     DATABASE_URL: TEST_DB_URL,
     APP_SECRET: 't'.repeat(32),
     NODE_ENV: 'test',
+    UPDATE_CHECK: 'false',
     UPLOAD_DIR: mkdtempSync(resolve(tmpdir(), 'fwzug-uploads-')),
   });
   const mails: MailMessage[] = [];

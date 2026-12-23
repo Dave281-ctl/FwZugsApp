@@ -10,11 +10,16 @@ import { BACKUP_KINDS, BackupError, createBackup, listBackups } from '../lib/bac
 import { safeEqual } from '../lib/crypto.js';
 import { HttpError, parse } from '../lib/http.js';
 import { mailAdmins } from '../lib/nightly.js';
+import { fetchReleases, type Release } from '../lib/releases.js';
 import { backupSchema, getSetting, setSetting } from '../lib/settings.js';
 import { allowedUpdate, compareVersions, updateRule, version } from '../lib/updates.js';
 
 /** The updater asks twice a minute. */
 const SEEN_MS = 3 * 60_000;
+/** GitHub: shortly after the start, then four times a day; a tap on the button at any time. */
+const GITHUB_FIRST_MS = 30_000;
+const GITHUB_EVERY_MS = 6 * 60 * 60_000;
+const GITHUB_PAUSE_MS = 15_000;
 
 /** Size of all files below a folder. */
 async function folderSize(path: string): Promise<number> {
@@ -40,6 +45,34 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: Ctx, current: st
     /** Started, and not yet reported back. */
     installing: null as string | null,
   };
+
+  /** What GitHub knows. Installing stays with the updater: only it can replace the container. */
+  const github = {
+    checkedAt: null as Date | null,
+    error: null as string | null,
+    releases: [] as Release[],
+  };
+
+  async function checkGithub() {
+    if (!config.UPDATE_CHECK) return;
+    if (github.checkedAt && Date.now() - github.checkedAt.getTime() < GITHUB_PAUSE_MS) return;
+    try {
+      github.releases = await fetchReleases();
+      github.error = null;
+    } catch (err) {
+      github.error = err instanceof Error ? err.message : String(err);
+      app.log.warn({ err }, 'Neue Versionen auf GitHub nicht abgefragt');
+    }
+    github.checkedAt = new Date();
+  }
+
+  if (config.UPDATE_CHECK) {
+    let timer = setTimeout(function next() {
+      void checkGithub();
+      timer = setTimeout(next, GITHUB_EVERY_MS).unref();
+    }, GITHUB_FIRST_MS).unref();
+    app.addHook('onClose', async () => clearTimeout(timer));
+  }
 
   const failedVersions = async () =>
     (
@@ -70,16 +103,28 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: Ctx, current: st
       db.select().from(updateHistory).orderBy(desc(updateHistory.createdAt)).limit(20),
       failedVersions(),
     ]);
+    const active = Date.now() - updater.seenAt < SEEN_MS;
+    const release = github.releases.filter((r) => compareVersions(r.version, current) > 0).at(-1);
+    const newest =
+      [updater.available.at(-1), release?.version]
+        .filter((v): v is string => Boolean(v))
+        .sort(compareVersions)
+        .at(-1) ?? null;
+    const checks = [updater.checkedAt, github.checkedAt].filter((d): d is Date => d !== null);
     return {
       version: current,
       updates: {
         rule,
-        active: Date.now() - updater.seenAt < SEEN_MS,
+        active,
         configured: token() !== null,
-        checkedAt: updater.checkedAt,
-        error: updater.error,
+        checkedAt: checks.sort((a, b) => a.getTime() - b.getTime()).at(-1) ?? null,
+        // Without a running updater its last error is stale
+        error: active ? updater.error : github.error,
         installing: updater.installing,
-        newest: updater.available.at(-1) ?? null,
+        newest,
+        /** The updater can install it (on GitHub first, the image follows a few minutes later). */
+        installable: active && newest !== null && updater.available.includes(newest),
+        notes: release && release.version === newest ? release.url : null,
         next: allowedUpdate(rule, current, updater.available, failed),
         history: history.map((h) => ({
           id: h.id,
@@ -151,10 +196,11 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: Ctx, current: st
     }
   }
 
+  /** GitHub at once; the running updater looks for the images in the next half minute. */
   app.post('/api/admin/updates/check', async (req) => {
     requireAdmin(req);
-    requireUpdater();
-    updater.request ??= { type: 'check' };
+    if (Date.now() - updater.seenAt < SEEN_MS) updater.request ??= { type: 'check' };
+    await checkGithub();
     return { ok: true };
   });
 

@@ -39,6 +39,11 @@ const schema = z.object({
   BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
   /** Shared secret with the updater; without it updates are only possible by hand. */
   UPDATER_TOKEN: optional(z.string()),
+  /** Asks GitHub for new releases (also without updater). */
+  UPDATE_CHECK: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(200),
   SMTP_HOST: optional(z.string()),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
