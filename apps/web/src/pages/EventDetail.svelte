@@ -5,6 +5,7 @@
   import Icon from '../components/Icon.svelte';
   import KaderDocument from '../components/KaderDocument.svelte';
   import PlanningStatus from '../components/PlanningStatus.svelte';
+  import Sheet from '../components/Sheet.svelte';
   import TodoList from '../components/TodoList.svelte';
   import TopBar from '../components/TopBar.svelte';
   import UploadButton from '../components/UploadButton.svelte';
@@ -22,6 +23,29 @@
   let event = $state<EventDetail | null>(null);
   let error = $state('');
   let busy = $state(false);
+
+  // --- Answer for someone else: Kader for the Mannschaft, admin for everyone ---
+
+  let answering = $state<EventDetail['participants'][number] | null>(null);
+  const ANSWERS: [Status, string][] = [
+    ['dabei', 'Dabei'],
+    ['offen', 'Offen'],
+    ['abgemeldet', 'Abgemeldet'],
+  ];
+
+  async function answerFor(p: EventDetail['participants'][number], status: Status) {
+    busy = true;
+    try {
+      await api.put(`/api/events/${id}/participants/${p.id}/status`, { status });
+      answering = null;
+      await load();
+      showToast(`${displayName(p)}: ${ANSWERS.find(([v]) => v === status)?.[1]}`);
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    } finally {
+      busy = false;
+    }
+  }
   let notes = $state('');
   let editingNotes = $state(false);
 
@@ -320,25 +344,34 @@
       <h2 class="section-title">{g.title} · {count(g.people)}</h2>
       <div class="card">
         {#each g.people as p (p.id)}
-          <a
-            class="list-item person"
-            class:away={p.status === 'abgemeldet'}
-            href="/personen/{p.id}"
-          >
-            <Avatar person={p} size={36} />
-            <span class="grow">
-              <span class="title">
-                {#if p.rankShort}<span class="muted">{p.rankShort}</span>{/if}
-                {displayName(p)}
+          <div class="list-item person" class:away={p.status === 'abgemeldet'}>
+            <a class="person-link" href="/personen/{p.id}">
+              <Avatar person={p} size={36} />
+              <span class="grow">
+                <span class="title">
+                  {#if p.rankShort}<span class="muted">{p.rankShort}</span>{/if}
+                  {displayName(p)}
+                </span>
+                {#if p.eventKader}<span class="sub">Termin-Kader</span>{/if}
               </span>
-              {#if p.eventKader}<span class="sub">Termin-Kader</span>{/if}
-            </span>
-            {#if p.status === 'dabei'}
-              <span class="badge yes"><Icon name="check" size={14} /> Dabei</span>
-            {:else if p.status === 'abgemeldet'}
-              <span class="badge"><Icon name="close" size={14} /> Abgemeldet</span>
-            {/if}
-          </a>
+            </a>
+            <svelte:element
+              this={p.canSet ? 'button' : 'span'}
+              class="answer"
+              class:settable={p.canSet}
+              role={p.canSet ? 'button' : undefined}
+              aria-label={p.canSet ? `Teilnahme von ${displayName(p)} setzen` : undefined}
+              onclick={p.canSet ? () => (answering = p) : undefined}
+            >
+              {#if p.status === 'dabei'}
+                <span class="badge yes"><Icon name="check" size={14} /> Dabei</span>
+              {:else if p.status === 'abgemeldet'}
+                <span class="badge"><Icon name="close" size={14} /> Abgemeldet</span>
+              {:else if p.canSet}
+                <span class="badge open">Setzen</span>
+              {/if}
+            </svelte:element>
+          </div>
         {/each}
       </div>
     {:else}
@@ -408,6 +441,31 @@
   {/if}
 </div>
 
+{#if answering}
+  {@const p = answering}
+  <Sheet title="Teilnahme von {displayName(p)}" onclose={() => (answering = null)}>
+    <div class="content answers">
+      {#each ANSWERS as [value, label] (value)}
+        <button
+          class="btn btn-block"
+          class:btn-primary={p.status === value}
+          class:btn-outline={p.status !== value}
+          disabled={busy}
+          onclick={() => answerFor(p, value)}
+        >
+          {label}
+        </button>
+      {/each}
+      <p class="hint">
+        {event?.category.official
+          ? 'Bei offiziellen Terminen zählt «Offen» als dabei.'
+          : 'Bei inoffiziellen Terminen zählt nur «Dabei».'}
+        Die Person sieht die Änderung in ihrer Terminliste.
+      </p>
+    </div>
+  </Sheet>
+{/if}
+
 <style>
   .head {
     display: flex;
@@ -458,8 +516,49 @@
     padding: 12px 16px;
   }
 
-  .person.away {
+  .person {
+    padding-right: 12px;
+  }
+
+  .person-link {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .person.away .person-link {
     opacity: 0.55;
+  }
+
+  .answer {
+    display: flex;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+  }
+
+  button.answer {
+    min-height: 44px;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  button.answer .badge {
+    border: 1.5px dashed var(--border);
+  }
+
+  .badge.open {
+    color: var(--text-muted);
+  }
+
+  .answers .btn-block + .btn-block {
+    margin-top: 8px;
   }
 
   .pdf-actions {

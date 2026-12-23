@@ -12,6 +12,7 @@ export const PERMISSIONS = {
   'events.kaderArea': 'Kader-Bereiche in Terminen sehen',
   'todos.manage': 'ToDos erstellen und zuweisen',
   'attendance.manage': 'Präsenzliste führen',
+  'events.respondFor': 'Teilnahme der Mannschaft setzen (dabei / abgemeldet)',
   'chat.kader': 'Kader-Chat',
   'chats.create': 'Eigene Gruppenchats erstellen',
   'users.invite': 'Benutzer einladen',

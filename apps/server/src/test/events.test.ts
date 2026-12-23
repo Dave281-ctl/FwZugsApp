@@ -8,7 +8,7 @@ import { createTestContext, TEST_DB_URL, type TestContext } from './helpers.js';
 const TODAY = todayIn('Europe/Zurich');
 
 interface Detail {
-  participants: { id: string; status: string; eventKader?: boolean }[];
+  participants: { id: string; status: string; eventKader?: boolean; canSet?: boolean }[];
   kaderArea?: { notes: string | null };
   [key: string]: unknown;
 }
@@ -233,6 +233,31 @@ describe.skipIf(!TEST_DB_URL)('Termine, Zusatzfelder, Kader-Bemerkungen', () => 
     expect((await me()).settings).toMatchObject({ theme: 'light', list });
     await t.send('PUT', '/api/me/settings', { list: { ...list, avatars: true } }, sdtCookie);
     expect((await me()).settings).toMatchObject({ theme: 'light', list: { avatars: true } });
+  });
+
+  it('Teilnahme setzen: Kader für die Mannschaft, Admin für alle', async () => {
+    const { admin, kader, sdt, gfr, adminCookie, kaderCookie, sdtCookie } = await setup();
+    const id = await create(kaderCookie);
+    const set = (userId: string, status: string, cookie: string) =>
+      t.send('PUT', `/api/events/${id}/participants/${userId}/status`, { status }, cookie);
+    const statusOf = async (userId: string) =>
+      (await detail(id, adminCookie)).participants.find((p) => p.id === userId)?.status;
+
+    expect((await set(sdt.id, 'abgemeldet', kaderCookie)).statusCode).toBe(200);
+    expect(await statusOf(sdt.id)).toBe('abgemeldet');
+    expect((await set(admin.id, 'dabei', kaderCookie)).statusCode).toBe(403);
+    expect((await set(gfr.id, 'dabei', sdtCookie)).statusCode).toBe(403);
+    expect((await set(kader.id, 'abgemeldet', adminCookie)).statusCode).toBe(200);
+    expect(await statusOf(kader.id)).toBe('abgemeldet');
+
+    const seen = (await detail(id, kaderCookie)).participants;
+    const canSet = Object.fromEntries(seen.map((p) => [p.id, p.canSet]));
+    expect(canSet).toEqual({
+      [admin.id]: false,
+      [kader.id]: false,
+      [sdt.id]: true,
+      [gfr.id]: true,
+    });
   });
 
   it('Zeitvorlagen: nur Admin setzt sie, sortiert und ohne Doppelte', async () => {
