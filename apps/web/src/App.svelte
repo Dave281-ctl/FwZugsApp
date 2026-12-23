@@ -39,6 +39,7 @@
   import Branding from './pages/admin/Branding.svelte';
   import Categories from './pages/admin/Categories.svelte';
   import CustomFields from './pages/admin/CustomFields.svelte';
+  import EventTimes from './pages/admin/EventTimes.svelte';
   import KaderArea from './pages/admin/KaderArea.svelte';
   import Modules from './pages/admin/Modules.svelte';
   import NotesLog from './pages/admin/NotesLog.svelte';
@@ -193,6 +194,8 @@
       <NotesLog />
     {:else if route.path === '/admin/rechte'}
       <Permissions />
+    {:else if route.path === '/admin/zeiten'}
+      <EventTimes />
     {:else if route.path === '/admin/kader-bereich'}
       <KaderArea />
     {:else if route.path === '/admin/module'}

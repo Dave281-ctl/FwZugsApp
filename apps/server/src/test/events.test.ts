@@ -235,6 +235,27 @@ describe.skipIf(!TEST_DB_URL)('Termine, Zusatzfelder, Kader-Bemerkungen', () => 
     expect((await me()).settings).toMatchObject({ theme: 'light', list: { avatars: true } });
   });
 
+  it('Zeitvorlagen: nur Admin setzt sie, sortiert und ohne Doppelte', async () => {
+    const { adminCookie, kaderCookie } = await setup();
+    const put = (list: unknown, cookie: string) =>
+      t.send('PUT', '/api/admin/event-times', { list }, cookie);
+    expect((await put([{ start: '19:30', end: '22:00' }], kaderCookie)).statusCode).toBe(403);
+    expect((await put([{ start: '25:00', end: null }], adminCookie)).statusCode).toBe(400);
+    const saved = await put(
+      [
+        { start: '19:30', end: '22:00' },
+        { start: '08:00', end: null },
+        { start: '19:30', end: '22:00' },
+      ],
+      adminCookie,
+    );
+    expect(saved.statusCode).toBe(200);
+    expect((await t.get('/api/event-times', kaderCookie)).json()).toEqual([
+      { start: '08:00', end: null },
+      { start: '19:30', end: '22:00' },
+    ]);
+  });
+
   it('Kategorie: eigenes SVG wird zu PNG, verwendete sind nicht löschbar', async () => {
     const { adminCookie, kaderCookie } = await setup();
     const created = await t.post(
