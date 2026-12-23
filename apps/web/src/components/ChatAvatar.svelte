@@ -20,8 +20,7 @@
   <Avatar person={chat.person} {size} />
 {:else}
   <span
-    class="icon"
-    class:fixed={chat.type === 'zug' || chat.type === 'kader'}
+    class={['icon', { fixed: chat.type === 'zug' || chat.type === 'kader' }]}
     style:width="{size}px"
     style:height="{size}px"
   >

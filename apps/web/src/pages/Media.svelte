@@ -42,10 +42,10 @@
   <TopBar title="Fotos und Dateien" {back} />
   <div class="content">
     <div class="segmented">
-      <button class:active={tab === 'photos'} onclick={() => (tab = 'photos')}>
+      <button class={{ active: tab === 'photos' }} onclick={() => (tab = 'photos')}>
         Fotos{photos.length ? ` (${photos.length})` : ''}
       </button>
-      <button class:active={tab === 'files'} onclick={() => (tab = 'files')}>
+      <button class={{ active: tab === 'files' }} onclick={() => (tab = 'files')}>
         Dateien{files.length ? ` (${files.length})` : ''}
       </button>
     </div>

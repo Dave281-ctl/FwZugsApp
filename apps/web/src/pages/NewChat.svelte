@@ -40,8 +40,8 @@
   {#if can('chats.create')}
     <div class="content">
       <div class="segmented">
-        <button class:active={!group} onclick={() => (group = false)}>Einzelchat</button>
-        <button class:active={group} onclick={() => (group = true)}>Gruppe</button>
+        <button class={{ active: !group }} onclick={() => (group = false)}>Einzelchat</button>
+        <button class={{ active: group }} onclick={() => (group = true)}>Gruppe</button>
       </div>
     </div>
   {/if}

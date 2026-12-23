@@ -69,14 +69,14 @@
     <div class="segmented">
       <button
         type="button"
-        class:active={draft.defaultGroup === 'mannschaft'}
+        class={{ active: draft.defaultGroup === 'mannschaft' }}
         onclick={() => (draft.defaultGroup = 'mannschaft')}
       >
         Mannschaft
       </button>
       <button
         type="button"
-        class:active={draft.defaultGroup === 'kader'}
+        class={{ active: draft.defaultGroup === 'kader' }}
         onclick={() => (draft.defaultGroup = 'kader')}
       >
         Kader

@@ -94,19 +94,16 @@
 
 <div class="swipe">
   {#if dx < 0}
-    <span class="action left" class:armed={dx <= -TRIGGER}>
+    <span class={['action left', { armed: dx <= -TRIGGER }]}>
       {away ? 'Doch dabei' : 'Kann nicht'}
     </span>
   {:else if dx > 0}
-    <span class="action right" class:armed={dx >= TRIGGER}>Bin dabei</span>
+    <span class={['action right', { armed: dx >= TRIGGER }]}>Bin dabei</span>
   {/if}
 
   <a
     href="/termine/{event.id}"
-    class="event"
-    class:unofficial
-    class:away
-    class:dragging
+    class={['event', { unofficial, away, dragging }]}
     style:--category={event.category.color}
     style:transform={dx ? `translateX(${dx}px)` : undefined}
     draggable="false"
@@ -126,7 +123,7 @@
       {#if show.avatars && faces.length > 0}
         <span class="avatars">
           {#each faces.slice(0, 6) as p (p.id)}
-            <span class="av" class:off={p.away} class:ring={p.ring}>
+            <span class={['av', { off: p.away, ring: p.ring }]}>
               <Avatar person={p} size={28} />
             </span>
           {/each}

@@ -111,10 +111,10 @@
   {#if mode}
     <div class="content">
       <div class="segmented">
-        <button class:active={mode === 'document'} onclick={() => setMode('document')}>
+        <button class={{ active: mode === 'document' }} onclick={() => setMode('document')}>
           Kader-Dokument
         </button>
-        <button class:active={mode === 'status'} onclick={() => setMode('status')}>
+        <button class={{ active: mode === 'status' }} onclick={() => setMode('status')}>
           Planungsstatus
         </button>
       </div>
@@ -141,7 +141,7 @@
             {@render form()}
           {:else}
             <div class="list-item">
-              <button class="plain" class:off={!s.active} onclick={() => edit(s)}>
+              <button class={['plain', { off: !s.active }]} onclick={() => edit(s)}>
                 <StatusDot status={s} />
                 <span class="grow">
                   <span class="title">{s.name}</span>

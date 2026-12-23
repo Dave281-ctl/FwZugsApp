@@ -109,7 +109,7 @@
     {/each}
   </div>
   <div class="dots" aria-label="Schritt {index + 1} von {steps.length}" role="img">
-    {#each steps as s, i (s.key)}<span class:active={i === index}></span>{/each}
+    {#each steps as s, i (s.key)}<span class={{ active: i === index }}></span>{/each}
   </div>
   <div class="buttons">
     {#if index > 0}

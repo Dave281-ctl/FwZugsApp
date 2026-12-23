@@ -27,7 +27,7 @@
   {#each tabs as tab (tab.href)}
     <a
       href={tab.href}
-      class:active={isActive(tab.href)}
+      class={{ active: isActive(tab.href) }}
       aria-current={isActive(tab.href) ? 'page' : undefined}
     >
       <Icon name={tab.icon} />
