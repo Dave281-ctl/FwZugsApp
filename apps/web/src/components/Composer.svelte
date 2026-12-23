@@ -444,6 +444,11 @@
     background: var(--bg);
   }
 
+  /* The keyboard covers the home bar */
+  :global(.keyboard) .composer {
+    padding-bottom: 6px;
+  }
+
   .row {
     display: flex;
     align-items: flex-end;

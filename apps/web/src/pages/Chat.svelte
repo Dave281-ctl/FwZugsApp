@@ -256,17 +256,28 @@
     }
   }
 
-  /** The keyboard on the iPhone covers the page instead of shrinking it. */
+  /**
+   * The keyboard on the iPhone covers the page instead of shrinking it. While it is open
+   * the space for the home bar is not needed and the header gets smaller.
+   */
+  let keyboard = $state(false);
+
   function fitKeyboard(node: HTMLElement) {
     const view = window.visualViewport;
     if (!view) return;
     const fit = () => {
       node.style.height = `${view.height}px`;
+      node.style.transform = view.offsetTop > 0 ? `translateY(${view.offsetTop}px)` : '';
+      keyboard = view.height < window.innerHeight - 120;
       window.scrollTo(0, 0);
     };
     fit();
     view.addEventListener('resize', fit);
-    return () => view.removeEventListener('resize', fit);
+    view.addEventListener('scroll', fit);
+    return () => {
+      view.removeEventListener('resize', fit);
+      view.removeEventListener('scroll', fit);
+    };
   }
 
   // --- What the list shows: messages and, in between, the thread cards (plan 6.2) ---
@@ -397,7 +408,7 @@
   });
 </script>
 
-<div class="chat" {@attach fitKeyboard}>
+<div class="chat" class:keyboard {@attach fitKeyboard}>
   <header>
     <button class="icon-btn" aria-label="Zurück" onclick={() => goBack(back)}>
       <Icon name="back" />
@@ -630,6 +641,12 @@
 
   .head .title {
     font-weight: 600;
+  }
+
+  /* While typing every line counts */
+  .keyboard .head .sub,
+  .keyboard .chips {
+    display: none;
   }
 
   .chips {
