@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { api, errorMessage } from '../lib/api';
   import { formatDay, localToday } from '../lib/format';
   import { app, displayName } from '../lib/state.svelte';
@@ -12,14 +13,29 @@
   let {
     eventId,
     todos,
+    target,
     onchange,
   }: {
     eventId: string;
     todos: NonNullable<EventDetail['todos']>;
+    /** ToDo to scroll to and highlight briefly. */
+    target?: string;
     onchange: () => Promise<unknown>;
   } = $props();
 
   const today = localToday();
+
+  let highlighted = $state<string | null>(null);
+  let shown = false;
+
+  /** Only once, when the list first shows the ToDo, not again after a reload. */
+  function show(node: HTMLElement, todoId: string) {
+    if (shown || todoId !== untrack(() => target)) return;
+    shown = true;
+    node.scrollIntoView({ block: 'center' });
+    highlighted = todoId;
+    setTimeout(() => (highlighted = null), 1800);
+  }
   let text = $state('');
   let busy = $state(false);
   let people = $state<PersonRef[]>([]);
@@ -92,7 +108,11 @@
 
 <div class="card">
   {#each todos.list as t (t.id)}
-    <div class="list-item">
+    <div
+      class="list-item"
+      class:highlighted={highlighted === t.id}
+      {@attach (node) => show(node, t.id)}
+    >
       <CheckButton
         checked={t.done}
         label={`«${t.text}» erledigt`}
@@ -168,6 +188,14 @@
 <style>
   .card {
     margin: 0;
+  }
+
+  .list-item {
+    transition: background 0.4s;
+  }
+
+  .highlighted {
+    background: color-mix(in srgb, var(--warning) 35%, var(--surface));
   }
 
   .main {

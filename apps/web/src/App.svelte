@@ -114,6 +114,7 @@
   {@const personEdit = match<'id'>('/personen/:id/bearbeiten')}
   {@const eventEdit = match<'id'>('/termine/:id/bearbeiten')}
   {@const event = match<'id'>('/termine/:id')}
+  {@const eventTodo = match<'id' | 'todo'>('/termine/:id/todo/:todo')}
   {@const attendance = match<'id'>('/termine/:id/praesenz')}
   {@const eventMedia = match<'id'>('/termine/:id/medien')}
   {@const chat = chatOn ? match<'id'>('/chats/:id') : null}
@@ -130,6 +131,8 @@
       <EventEdit id={eventEdit.id} />
     {:else if event}
       <EventDetail id={event.id} />
+    {:else if eventTodo}
+      <EventDetail id={eventTodo.id} todo={eventTodo.todo} />
     {:else if attendance}
       <Attendance id={attendance.id} />
     {:else if route.path === '/kalender'}
