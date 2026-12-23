@@ -63,6 +63,7 @@
         if (onboarding) return;
         // A contact has no rights: it never logs in
         if (app.me?.isAdmin && p.hasLogin) loadGrants();
+        if (app.me?.isAdmin && !p.hasLogin) loadAccounts(p).catch(() => {});
         loadFields();
       })
       .catch((err: unknown) => (error = errorMessage(err)));
@@ -117,6 +118,38 @@
       error = errorMessage(err);
     } finally {
       busy = false;
+    }
+  }
+
+  // Admin: the contact and the account of the same person become one
+  let accounts = $state<Person[]>([]);
+  let into = $state('');
+
+  async function loadAccounts(p: Person) {
+    const all = await api.get<Person[]>('/api/people');
+    accounts = all.filter((x) => x.hasLogin);
+    const same = (a: string | null, b: string | null) =>
+      (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+    // The account with the same name is most likely the one
+    into =
+      accounts.find((x) => same(x.firstName, p.firstName) && same(x.lastName, p.lastName))?.id ??
+      '';
+  }
+
+  async function merge() {
+    const target = accounts.find((x) => x.id === into);
+    if (!person || !target) return;
+    const question =
+      `«${displayName(person)}» mit dem Konto von «${displayName(target)}» zusammenführen?\n\n` +
+      'Termine, Präsenz, Chats und Bemerkungen gehen ans Konto über; der Kontakt verschwindet. ' +
+      'Das lässt sich nicht rückgängig machen.';
+    if (!confirm(question)) return;
+    try {
+      await api.post(`/api/admin/people/${id}/merge`, { into: target.id });
+      showToast('Zusammengeführt');
+      navigate(`/personen/${target.id}`, { replace: true });
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
     }
   }
 
@@ -358,6 +391,27 @@
         {/if}
       </div>
     </form>
+
+    {#if !person.hasLogin && app.me?.isAdmin && accounts.length > 0}
+      <h2 class="section-title">Zusammenführen</h2>
+      <div class="content">
+        <p class="hint">
+          Hat sich diese Person schon mit eigenem Konto angemeldet? Dann geht der Kontakt im Konto
+          auf: Termine, Präsenz, Chats und Bemerkungen wandern mit, leere Felder des Kontos werden
+          ergänzt.
+        </p>
+        <label class="field">
+          <span>Konto</span>
+          <select class="input" bind:value={into}>
+            <option value="" disabled>Bitte wählen</option>
+            {#each accounts as a (a.id)}<option value={a.id}>{displayName(a)}</option>{/each}
+          </select>
+        </label>
+        <button type="button" class="btn btn-outline btn-block" disabled={!into} onclick={merge}>
+          Zusammenführen
+        </button>
+      </div>
+    {/if}
   {:else if error}
     <p class="empty error-text">{error}</p>
   {/if}

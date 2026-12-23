@@ -1,5 +1,16 @@
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import {
+  attendanceEntries,
+  chatMembers,
+  eventCategories,
+  eventParticipants,
+  events,
+  kaderNotes,
+  messages,
+  users,
+} from '../db/schema.js';
 import { cookieOf, createTestContext, TEST_DB_URL, type TestContext } from './helpers.js';
 
 describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
@@ -55,6 +66,113 @@ describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
     const list = async (cookie: string) => (await t.get('/api/events/mine', cookie)).json<List>();
     expect((await list(kaderCookie)).birthdays).toMatchObject([{ id: sdt.id }]);
     expect((await list(gfrCookie)).birthdays).toEqual([]);
+  });
+
+  it('Einladung an einen bestehenden Kontakt ohne Mail: derselbe Eintrag wird zum Konto', async () => {
+    const { kaderCookie } = await setup();
+    const gfr = await t.rank('Gfr');
+    const contact = await t.post(
+      '/api/people',
+      { firstName: 'Ohne', lastName: 'Mail', rankId: gfr.id },
+      kaderCookie,
+    );
+    const { id } = contact.json() as { id: string };
+    const invite = await t.post(
+      '/api/invitations',
+      {
+        email: 'neu@example.ch',
+        firstName: 'Ohne',
+        lastName: 'Mail',
+        rankId: gfr.id,
+        contactId: id,
+      },
+      kaderCookie,
+    );
+    expect(invite.statusCode).toBe(200);
+    const token = (invite.json() as { link: string }).link.split('/einladung/')[1] ?? '';
+    const accept = await t.post(`/api/invite/${token}/accept`, {
+      firstName: 'Ohne',
+      lastName: 'Mail',
+    });
+    expect((await t.get('/api/me', cookieOf(accept))).json()).toMatchObject({ id, hasLogin: true });
+    const all = await t.db.select().from(users).where(eq(users.lastName, 'Mail'));
+    expect(all).toHaveLength(1);
+  });
+
+  it('Zusammenführen: der Kontakt geht im Konto auf, Doppeltes bleibt beim Konto', async () => {
+    const { admin, sdt, adminCookie, kaderCookie } = await setup();
+    const gfr = await t.rank('Gfr');
+    const created = await t.post(
+      '/api/people',
+      {
+        firstName: 'Doppel',
+        lastName: 'Gänger',
+        rankId: gfr.id,
+        phone: '079 000 00 00',
+        birthDate: '1990-01-02',
+      },
+      kaderCookie,
+    );
+    const contactId = (created.json() as { id: string }).id;
+    const [category] = await t.db.select().from(eventCategories).limit(1);
+    const [e1, e2] = await t.db
+      .insert(events)
+      .values(
+        ['Alt', 'Beide'].map((title) => ({ title, categoryId: category!.id, date: '2026-01-10' })),
+      )
+      .returning();
+    await t.db.insert(eventParticipants).values([
+      { eventId: e1!.id, userId: contactId, status: 'dabei' },
+      { eventId: e2!.id, userId: contactId, status: 'abgemeldet' },
+      { eventId: e2!.id, userId: sdt.id, status: 'dabei' },
+    ]);
+    await t.db
+      .insert(attendanceEntries)
+      .values({ eventId: e1!.id, userId: contactId, atStart: true });
+    await t.db.insert(kaderNotes).values([
+      { userId: contactId, text: 'vom Kontakt' },
+      { userId: sdt.id, text: 'vom Konto' },
+    ]);
+    const group = await t.post(
+      '/api/chats',
+      { type: 'group', name: 'G', userIds: [contactId] },
+      adminCookie,
+    );
+    const chatId = (group.json() as { id: string }).id;
+    const sent = await t.post(
+      `/api/chats/${chatId}/messages`,
+      { text: '@Doppel Gänger hoi', mentions: [contactId] },
+      adminCookie,
+    );
+    expect(sent.statusCode).toBe(200);
+
+    const merge = (id: string, into: string, cookie = adminCookie) =>
+      t.post(`/api/admin/people/${id}/merge`, { into }, cookie);
+    expect((await merge(contactId, sdt.id, kaderCookie)).statusCode).toBe(403);
+    expect((await merge(sdt.id, admin.id)).statusCode).toBe(400);
+    const res = await merge(contactId, sdt.id);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ phone: '079 000 00 00', birthDate: '1990-01-02' });
+
+    expect(await t.db.select().from(users).where(eq(users.id, contactId))).toEqual([]);
+    const parts = await t.db
+      .select()
+      .from(eventParticipants)
+      .where(eq(eventParticipants.userId, sdt.id));
+    expect(parts.map((p) => [p.eventId, p.status]).sort()).toEqual(
+      [
+        [e1!.id, 'dabei'],
+        [e2!.id, 'dabei'],
+      ].sort(),
+    );
+    const presence = await t.db.select().from(attendanceEntries);
+    expect(presence).toMatchObject([{ eventId: e1!.id, userId: sdt.id, atStart: true }]);
+    const members = await t.db.select().from(chatMembers).where(eq(chatMembers.chatId, chatId));
+    expect(members.map((m) => m.userId)).toContain(sdt.id);
+    const [note] = await t.db.select().from(kaderNotes).where(eq(kaderNotes.userId, sdt.id));
+    expect(note?.text).toBe('vom Konto\n\nvom Kontakt');
+    const [message] = await t.db.select().from(messages);
+    expect(message?.mentions).toEqual([sdt.id]);
   });
 
   it('Kontakt ohne Login: erfassen, kein Login, kein Direktchat, Mail, Einladung', async () => {
