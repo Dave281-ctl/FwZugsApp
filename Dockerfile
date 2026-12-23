@@ -35,7 +35,8 @@ RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
   /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 # pg_dump, pg_restore and psql of the same version as the database. Alpine itself only has
 # newer ones, whose backups an older server might not read. The packages are their libraries.
-RUN apk add --no-cache krb5-libs libedit libldap lz4-libs zstd-libs
+# apk upgrade: security fixes of Alpine (e.g. busybox) before a new Node image is out
+RUN apk upgrade --no-cache && apk add --no-cache krb5-libs libedit libldap lz4-libs zstd-libs
 COPY --from=postgres /usr/local/bin/pg_dump /usr/local/bin/pg_restore /usr/local/bin/psql /usr/local/bin/
 COPY --from=postgres /usr/local/lib/libpq.so.5 /usr/local/lib/
 RUN pg_dump --version && pg_restore --version && psql --version
