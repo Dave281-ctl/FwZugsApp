@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, errorMessage } from '../lib/api';
-  import { formatDay, formatWhen } from '../lib/format';
+  import { formatCountdown, formatDay, formatWhen } from '../lib/format';
   import { fitText } from '../lib/fitText';
   import { navigate } from '../lib/router.svelte';
   import { showToast } from '../lib/toast.svelte';
@@ -23,6 +23,7 @@
   let moved = false;
 
   const away = $derived(event.myStatus === 'abgemeldet');
+  const countdown = $derived(event.date ? formatCountdown(event.date, today) : '');
   const unofficial = $derived(!event.category.official);
   /** Left: «Kann nicht» (or take it back). Right: «Bin dabei», unofficial events only. */
   const leftStatus = $derived<Status>(away ? 'offen' : 'abgemeldet');
@@ -113,7 +114,10 @@
       <span class="name" {@attach fitText({ min: 17, max: 26 })}>{event.title}</span>
     </span>
     <span class="row">
-      <span class="when">{formatWhen(event, today)}</span>
+      <span class="when">
+        <span class="date">{formatWhen(event, today)}</span>
+        {#if countdown}<span class="countdown">·&nbsp;{countdown}</span>{/if}
+      </span>
       {#if show.avatars && event.kader.length > 0}
         <span class="avatars">
           {#each event.kader.slice(0, 6) as p (p.id)}
@@ -236,9 +240,27 @@
     text-overflow: ellipsis;
   }
 
+  /* Takes no extra space: when it gets tight, the countdown shrinks first, then the date wraps */
   .when {
     flex: 1;
     min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.3em;
+  }
+
+  .date {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .countdown {
+    flex: 0 1000 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-muted);
   }
 
   .avatars {
