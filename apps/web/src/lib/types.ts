@@ -90,6 +90,10 @@ export interface SystemInfo {
     error: string | null;
     installing: string | null;
     newest: string | null;
+    /** The updater has the image of the newest version. */
+    installable: boolean;
+    /** Release notes of the newest version on GitHub. */
+    notes: string | null;
     /** What the rule installs next. */
     next: string | null;
     history: {

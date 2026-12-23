@@ -113,9 +113,9 @@
     {#if u.error}
       <p class="hint content error-text">Neue Versionen lassen sich nicht abfragen: {u.error}</p>
     {/if}
-    {#if u.active && !installing}
+    {#if !installing}
       <div class="button-row content">
-        {#if u.newest}
+        {#if u.installable && u.newest}
           <button class="btn btn-primary" disabled={busy} onclick={() => install(u.newest!)}>
             {u.newest} installieren
           </button>
@@ -126,28 +126,43 @@
           onclick={() =>
             run(
               () => api.post('/api/admin/updates/check', {}),
-              'Wird geprüft, das dauert bis zu einer halben Minute',
+              u.active ? 'Geprüft, der Updater sucht noch eine halbe Minute weiter' : 'Geprüft',
             )}
         >
           Nach Updates suchen
         </button>
       </div>
-    {:else if !u.active && !installing}
-      <p class="hint content">
-        {#if u.configured}
-          Der Updater meldet sich nicht. Kurz nach dem Start ist das normal, sonst hilft das
-          Protokoll des Containers «fwzugsapp-updater».
-        {:else}
-          Automatische Updates sind nicht eingerichtet. Wie das geht, steht in der
-          <a
-            href="https://github.com/Dave281-ctl/FwZugsApp/blob/main/docs/BETRIEB.md#updates"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Betriebsanleitung
-          </a>.
-        {/if}
-      </p>
+      {#if u.notes}
+        <p class="hint content">
+          <a href={u.notes} target="_blank" rel="noopener noreferrer">Was ist neu in {u.newest}?</a>
+        </p>
+      {/if}
+      {#if u.newest && !u.installable && u.active}
+        <p class="hint content">
+          Das Paket von {u.newest} wird gerade gebaut. Der Updater findet es in wenigen Minuten.
+        </p>
+      {:else if !u.active}
+        <p class="hint content">
+          {#if u.newest}
+            Von Hand installieren: in der <code>.env</code> <code>APP_VERSION={u.newest}</code> setzen
+            und das Projekt im Container Manager neu erstellen.
+          {/if}
+          {#if u.configured}
+            Der Updater meldet sich nicht. Kurz nach dem Start ist das normal, sonst hilft das
+            Protokoll des Containers «fwzugsapp-updater».
+          {:else}
+            Automatisch und mit einem Tippen geht es mit dem Updater. Wie du ihn einschaltest, steht
+            in der
+            <a
+              href="https://github.com/Dave281-ctl/FwZugsApp/blob/main/docs/BETRIEB.md#updates"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Betriebsanleitung
+            </a>.
+          {/if}
+        </p>
+      {/if}
     {/if}
 
     {#if u.configured}

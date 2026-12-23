@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { eq, sql } from 'drizzle-orm';
 import pino from 'pino';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ctx } from '../context.js';
 import {
   attachments,
@@ -114,6 +114,41 @@ describe.skipIf(!TEST_DB_URL)('Betrieb', () => {
 
     await t.send('PUT', '/api/admin/settings/updates', { rule: 'off' }, admin);
     expect(await report()).toEqual({ install: null });
+  });
+
+  it('GitHub meldet neue Versionen auch ohne Updater, installieren nur mit ihm', async () => {
+    interface Updates {
+      active: boolean;
+      newest: string | null;
+      installable: boolean;
+      notes: string | null;
+    }
+    const system = async () =>
+      (await t.get('/api/admin/system', admin)).json<{ updates: Updates }>();
+    const release = { tag_name: 'v0.2.0', html_url: 'https://github.com/x/releases/tag/v0.2.0' };
+    const fetchMock = vi.fn(async () => Response.json([release]));
+    vi.stubGlobal('fetch', fetchMock);
+    t.config.UPDATE_CHECK = true;
+    try {
+      expect((await t.post('/api/admin/updates/check', {}, kader)).statusCode).toBe(403);
+      expect((await t.post('/api/admin/updates/check', {}, admin)).statusCode).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect((await system()).updates).toMatchObject({
+        newest: '0.2.0',
+        installable: false,
+        notes: release.html_url,
+      });
+      // A second tap right away does not ask GitHub again
+      await t.post('/api/admin/updates/check', {}, admin);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await updater('GET', '/api/updater/state');
+      await updater('POST', '/api/updater/available', { versions: ['0.2.0'], error: null });
+      expect((await system()).updates).toMatchObject({ active: true, installable: true });
+    } finally {
+      t.config.UPDATE_CHECK = false;
+      vi.unstubAllGlobals();
+    }
   });
 
   it('nur der Admin sieht System, Speicher und Backups', async () => {
