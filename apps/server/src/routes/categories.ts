@@ -10,6 +10,7 @@ import { eventCategories, events } from '../db/schema.js';
 import { categoryDto } from '../lib/events.js';
 import { HttpError, parse, requiredText } from '../lib/http.js';
 import { processCategoryIcon } from '../lib/images.js';
+import { eventTimesSchema, getSetting, setSetting } from '../lib/settings.js';
 
 const idParam = z.object({ id: z.uuid() });
 
@@ -37,6 +38,25 @@ export function registerCategoryRoutes(app: FastifyInstance, ctx: Ctx) {
       .from(eventCategories)
       .orderBy(asc(eventCategories.sortOrder), asc(eventCategories.name));
     return rows.map(categoryDto);
+  });
+
+  // --- Time presets for new events, sorted by start ---
+
+  app.get('/api/event-times', async (req) => {
+    requireUser(req);
+    return (await getSetting(db, 'eventTimes')).list;
+  });
+
+  app.put('/api/admin/event-times', async (req) => {
+    requireAdmin(req);
+    const { list } = parse(eventTimesSchema, req.body);
+    const sorted = list.toSorted((a, b) =>
+      (a.start + (a.end ?? '')).localeCompare(b.start + (b.end ?? '')),
+    );
+    const unique = sorted.filter(
+      (t, i) => i === 0 || t.start !== sorted[i - 1]!.start || t.end !== sorted[i - 1]!.end,
+    );
+    return (await setSetting(db, 'eventTimes', { list: unique })).list;
   });
 
   app.post('/api/admin/event-categories', async (req) => {

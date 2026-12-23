@@ -57,6 +57,16 @@ export const backupSchema = z.object({
   keepDays: z.number().int().min(1).max(3650).nullable().default(null),
 });
 
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Zeit im Format HH:MM');
+
+/** Usual start and end times, offered with one tap when creating an event. */
+export const eventTimesSchema = z.object({
+  list: z
+    .array(z.object({ start: clock, end: clock.nullable().default(null) }))
+    .max(12)
+    .default([]),
+});
+
 export const updatesSchema = z.object({ rule: updateRule.default('patch') });
 
 const SCHEMAS = {
@@ -67,6 +77,7 @@ const SCHEMAS = {
   userDefaults: userDefaultsSchema,
   backup: backupSchema,
   updates: updatesSchema,
+  eventTimes: eventTimesSchema,
 } as const;
 
 type Schemas = typeof SCHEMAS;

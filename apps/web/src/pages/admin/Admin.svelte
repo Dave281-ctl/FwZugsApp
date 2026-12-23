@@ -35,6 +35,12 @@
   <div class="card">
     <ListLink href="/admin/kategorien" icon="tag" label="Kategorien der Termine" />
     <ListLink
+      href="/admin/zeiten"
+      icon="clock"
+      label="Zeitvorlagen"
+      hint="Übliche Zeiten zum Antippen"
+    />
+    <ListLink
       href="/admin/kader-bereich"
       icon="file"
       label="Kader-Bereich der Termine"

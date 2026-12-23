@@ -3,6 +3,7 @@
   import CategoryIcon from '../components/CategoryIcon.svelte';
   import Icon from '../components/Icon.svelte';
   import SwitchRow from '../components/SwitchRow.svelte';
+  import TimeField from '../components/TimeField.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
   import { calendar } from '../lib/calendar.svelte';
@@ -19,6 +20,7 @@
 
   let categories = $state<Category[]>([]);
   let people = $state<Person[]>([]);
+  let times = $state<{ start: string; end: string | null }[]>([]);
   let ready = $state(false);
   let busy = $state(false);
   let error = $state('');
@@ -50,10 +52,12 @@
       api.get<Category[]>('/api/event-categories'),
       api.get<Person[]>('/api/people'),
       id ? api.get<EventDetail>(`/api/events/${id}`) : null,
+      api.get<typeof times>('/api/event-times'),
     ])
-      .then(([c, p, e]) => {
+      .then(([c, p, e, t]) => {
         categories = c;
         people = p;
+        times = t;
         if (e) {
           if (!e.invite) throw new Error('Du kannst diesen Termin nicht bearbeiten.');
           fill(e, e.invite);
@@ -199,20 +203,41 @@
             <span>Datum</span>
             <input class="input" type="date" required bind:value={form.date} />
           </label>
+          {#if times.length > 0}
+            <div class="presets" role="radiogroup" aria-label="Zeitvorlagen">
+              {#each times as t (t.start + t.end)}
+                {@const active = form.startTime === t.start && form.endTime === (t.end ?? '')}
+                <button
+                  type="button"
+                  role="radio"
+                  class="category"
+                  class:active
+                  aria-checked={active}
+                  onclick={() => {
+                    form.startTime = t.start;
+                    form.endTime = t.end ?? '';
+                  }}
+                >
+                  {t.start}{t.end ? `–${t.end}` : ''}
+                </button>
+              {/each}
+            </div>
+          {/if}
           <div class="two">
-            <label class="field">
-              <span>Beginn</span>
-              <input
-                class="input"
-                type="time"
-                required={Boolean(form.endTime)}
-                bind:value={form.startTime}
-              />
-            </label>
-            <label class="field">
-              <span>Ende</span>
-              <input class="input" type="time" bind:value={form.endTime} />
-            </label>
+            <TimeField
+              label="Beginn"
+              clearable
+              bind:value={
+                () => form.startTime,
+                (v) => {
+                  form.startTime = v;
+                  if (!v) form.endTime = '';
+                }
+              }
+            />
+            {#if form.startTime}
+              <TimeField label="Ende" from={form.startTime} clearable bind:value={form.endTime} />
+            {/if}
           </div>
         {:else}
           <div class="two">
@@ -371,8 +396,16 @@
     font-weight: 600;
   }
 
-  .two .field {
+  .two :global(.field) {
     min-width: 0;
+  }
+
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-variant-numeric: tabular-nums;
   }
 
   .hint {
