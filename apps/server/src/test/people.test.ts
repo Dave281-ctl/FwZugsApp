@@ -492,4 +492,65 @@ describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
 
     expect((await upload(Buffer.from('<script>kein Bild</script>'))).statusCode).toBe(415);
   });
+
+  it('Profilbild ausrichten: Ausschnitt beim Hochladen und später aus dem Original', async () => {
+    const { sdt, sdtCookie, kaderCookie } = await setup();
+    // Left half red, right half blue
+    const half = (color: string) =>
+      sharp({ create: { width: 300, height: 400, channels: 3, background: color } })
+        .png()
+        .toBuffer();
+    const picture = await sharp({
+      create: { width: 600, height: 400, channels: 3, background: '#000' },
+    })
+      .composite([
+        { input: await half('#ff0000'), left: 0, top: 0 },
+        { input: await half('#0000ff'), left: 300, top: 0 },
+      ])
+      .png()
+      .toBuffer();
+    const crop = JSON.stringify({ x: 0.5, y: 0.25, size: 0.5 });
+    const res = await t.app.inject({
+      method: 'PUT',
+      url: `/api/people/${sdt.id}/avatar`,
+      headers: {
+        'x-fwzug': '1',
+        cookie: sdtCookie,
+        'content-type': 'multipart/form-data; boundary=grenze',
+      },
+      payload: Buffer.concat([
+        Buffer.from(
+          `--grenze\r\nContent-Disposition: form-data; name="crop"\r\n\r\n${crop}\r\n` +
+            '--grenze\r\nContent-Disposition: form-data; name="file"; filename="b.png"\r\nContent-Type: image/png\r\n\r\n',
+        ),
+        picture,
+        Buffer.from('\r\n--grenze--\r\n'),
+      ]),
+    });
+    expect(res.statusCode).toBe(200);
+    const colour = async (url: string) => {
+      const raw = await sharp((await t.get(url, sdtCookie)).rawPayload)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const at = (raw.info.width * 128 + 128) * raw.info.channels;
+      return raw.data[at]! > 128 ? 'rot' : raw.data[at + 2]! > 128 ? 'blau' : 'anders';
+    };
+    expect(await colour((res.json() as { avatarUrl: string }).avatarUrl)).toBe('blau');
+
+    const source = await t.get(`/api/people/${sdt.id}/avatar/source`, sdtCookie);
+    expect(await sharp(source.rawPayload).metadata()).toMatchObject({ width: 600, height: 400 });
+    expect((await t.get(`/api/people/${sdt.id}/avatar/source`, kaderCookie)).statusCode).toBe(200);
+    const other = await t.createUser('gfr@example.ch', { rank: 'Gfr' });
+    const gfrCookie = await t.login(other.email);
+    expect((await t.get(`/api/people/${sdt.id}/avatar/source`, gfrCookie)).statusCode).toBe(403);
+
+    const again = await t.send(
+      'PUT',
+      `/api/people/${sdt.id}/avatar/crop`,
+      { x: 0, y: 0.25, size: 0.5 },
+      sdtCookie,
+    );
+    expect(again.statusCode).toBe(200);
+    expect(await colour((again.json() as { avatarUrl: string }).avatarUrl)).toBe('rot');
+  });
 });

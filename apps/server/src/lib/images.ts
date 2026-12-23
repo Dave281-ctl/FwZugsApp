@@ -24,6 +24,40 @@ export async function processAvatar(input: Buffer): Promise<Buffer> {
   return image.resize(256, 256, { fit: 'cover' }).webp({ quality: 82 }).toBuffer();
 }
 
+/** Part of the picture, in shares of its width and height (as the browser shows it). */
+export interface Crop {
+  x: number;
+  y: number;
+  /** Side of the square, as a share of the width. */
+  size: number;
+}
+
+/** Original for later changes: upright, at most 1600 px, without metadata. */
+export async function avatarSource(input: Buffer): Promise<Buffer> {
+  const image = await load(input);
+  return image
+    .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 85 })
+    .toBuffer();
+}
+
+/** Square from the source, 256 px WebP. Without a part: the middle. */
+export async function cropAvatar(source: Buffer, crop: Crop | null): Promise<Buffer> {
+  const image = sharp(source, { failOn: 'error' });
+  const { width = 0, height = 0 } = await image.metadata();
+  if (!crop || width === 0 || height === 0) {
+    return image.resize(256, 256, { fit: 'cover' }).webp({ quality: 82 }).toBuffer();
+  }
+  const side = Math.max(1, Math.min(width, height, Math.round(crop.size * width)));
+  const left = Math.min(Math.max(0, Math.round(crop.x * width)), width - side);
+  const top = Math.min(Math.max(0, Math.round(crop.y * height)), height - side);
+  return image
+    .extract({ left, top, width: side, height: side })
+    .resize(256, 256)
+    .webp({ quality: 82 })
+    .toBuffer();
+}
+
 /** Logo: fits into 512 px, transparent background, PNG. */
 export async function processLogo(input: Buffer): Promise<Buffer> {
   const image = await load(input);

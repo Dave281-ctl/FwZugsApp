@@ -1,5 +1,6 @@
 <script lang="ts">
   import Avatar from '../components/Avatar.svelte';
+  import AvatarCropper, { type Crop } from '../components/AvatarCropper.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
   import { localToday } from '../lib/format';
@@ -164,20 +165,50 @@
     }
   }
 
-  async function uploadAvatar(e: Event) {
+  /** Picture being aligned: a new file, or the existing one (its original on the server). */
+  let cropping = $state<{ src: string; file: File | null } | null>(null);
+  let uploading = $state(false);
+
+  function chooseAvatar(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file || !person) return;
-    const data = new FormData();
-    data.append('file', file);
+    input.value = '';
+    if (!file) return;
+    cropping = { src: URL.createObjectURL(file), file };
+  }
+
+  function alignAvatar() {
+    cropping = { src: `/api/people/${id}/avatar/source?t=${Date.now()}`, file: null };
+  }
+
+  function closeCropper() {
+    if (cropping?.file) URL.revokeObjectURL(cropping.src);
+    cropping = null;
+  }
+
+  async function saveAvatar(crop: Crop | null) {
+    const current = cropping;
+    if (!current || !person) return;
+    uploading = true;
     try {
-      const res = await api.put<{ avatarUrl: string }>(`/api/people/${id}/avatar`, data);
+      let res: { avatarUrl: string };
+      if (current.file) {
+        const data = new FormData();
+        // The part comes before the file, so the server knows it when the file arrives
+        if (crop) data.append('crop', JSON.stringify(crop));
+        data.append('file', current.file);
+        res = await api.put<{ avatarUrl: string }>(`/api/people/${id}/avatar`, data);
+      } else {
+        if (!crop) return;
+        res = await api.put<{ avatarUrl: string }>(`/api/people/${id}/avatar/crop`, crop);
+      }
       person.avatarUrl = res.avatarUrl;
       if (isSelf) await loadMe();
+      closeCropper();
     } catch (err) {
       showToast(errorMessage(err), 'error');
     } finally {
-      input.value = '';
+      uploading = false;
     }
   }
 
@@ -213,9 +244,10 @@
           <div class="button-row">
             <label class="btn btn-outline">
               Bild wählen
-              <input type="file" accept="image/*" hidden onchange={uploadAvatar} />
+              <input type="file" accept="image/*" hidden onchange={chooseAvatar} />
             </label>
             {#if person.avatarUrl}
+              <button type="button" class="btn btn-text" onclick={alignAvatar}>Ausrichten</button>
               <button type="button" class="btn btn-text" onclick={removeAvatar}>Entfernen</button>
             {/if}
           </div>
@@ -416,6 +448,23 @@
     <p class="empty error-text">{error}</p>
   {/if}
 </div>
+
+{#if cropping}
+  <AvatarCropper
+    src={cropping.src}
+    busy={uploading}
+    onsave={saveAvatar}
+    onclose={closeCropper}
+    onfail={() => {
+      // The browser cannot show this format: the server takes the middle
+      if (cropping?.file) saveAvatar(null);
+      else {
+        showToast('Das Bild lässt sich nicht laden.', 'error');
+        closeCropper();
+      }
+    }}
+  />
+{/if}
 
 <style>
   .avatar-row {

@@ -59,6 +59,8 @@ export const users = pgTable(
     birthDate: date('birth_date', { mode: 'string' }),
     /** File name below UPLOAD_DIR/avatars. */
     avatar: text('avatar'),
+    /** Cleaned original of the picture (same folder), to choose the part again later. */
+    avatarSource: text('avatar_source'),
     /** Admin-defined order (plan 3.1), used everywhere persons are listed. */
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: createdAt(),
