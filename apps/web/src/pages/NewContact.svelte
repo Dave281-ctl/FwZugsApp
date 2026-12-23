@@ -18,6 +18,7 @@
     email: '',
     drivingLicense: '',
     specialization: '',
+    birthDate: '',
   });
 
   $effect(() => {
@@ -48,6 +49,7 @@
         email: text(form.email),
         drivingLicense: text(form.drivingLicense),
         specialization: text(form.specialization),
+        birthDate: text(form.birthDate),
       });
       showToast('Kontakt erfasst');
       navigate(`/personen/${created.id}`, { replace: true });
@@ -92,6 +94,10 @@
     <label class="field">
       <span>E-Mail (freiwillig)</span>
       <input class="input" type="email" maxlength="200" bind:value={form.email} />
+    </label>
+    <label class="field">
+      <span>Geburtsdatum (freiwillig)</span>
+      <input class="input" type="date" min="1900-01-01" bind:value={form.birthDate} />
     </label>
     <label class="field">
       <span>Fahrberechtigung</span>

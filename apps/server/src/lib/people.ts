@@ -14,6 +14,7 @@ export const BASE_FIELDS = [
   'phone',
   'drivingLicense',
   'specialization',
+  'birthDate',
 ] as const;
 export const ADMIN_FIELDS = ['rankId', 'email', 'group', 'isAdmin', 'isActive'] as const;
 export type EditableField = (typeof BASE_FIELDS)[number] | (typeof ADMIN_FIELDS)[number];
@@ -46,6 +47,9 @@ export function canAssignRank(actor: AuthUser, rank: Pick<RankRow, 'defaultGroup
   return actor.isAdmin || actor.group === 'kader' || rank.defaultGroup === 'mannschaft';
 }
 
+export const seesBirthDate = (viewer: AuthUser, user: Pick<UserRow, 'id'>) =>
+  viewer.id === user.id || can(viewer, 'people.birthdays');
+
 export function personDto(user: UserRow, rank: RankRow | null, viewer?: AuthUser) {
   return {
     id: user.id,
@@ -55,6 +59,7 @@ export function personDto(user: UserRow, rank: RankRow | null, viewer?: AuthUser
     phone: user.phone,
     drivingLicense: user.drivingLicense,
     specialization: user.specialization,
+    birthDate: viewer && seesBirthDate(viewer, user) ? user.birthDate : null,
     group: user.group,
     isAdmin: user.isAdmin,
     isActive: user.isActive,

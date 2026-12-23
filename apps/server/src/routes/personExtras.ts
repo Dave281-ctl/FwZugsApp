@@ -303,6 +303,7 @@ export function registerPersonExtraRoutes(app: FastifyInstance, ctx: Ctx) {
       `Gruppe: ${user.group === 'kader' ? 'Kader' : 'Mannschaft'}`,
       `E-Mail: ${user.email}`,
       `Natel: ${user.phone ?? '–'}`,
+      `Geburtsdatum: ${user.birthDate ? user.birthDate.split('-').reverse().join('.') : '–'}`,
       `Fahrberechtigung: ${user.drivingLicense ?? '–'}`,
       `Spezialisierung: ${user.specialization ?? '–'}`,
       `Erfasst am: ${when.format(user.createdAt)}`,

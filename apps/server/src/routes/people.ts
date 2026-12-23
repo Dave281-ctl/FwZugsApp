@@ -9,6 +9,7 @@ import { requirePermission, requireUser, type AuthUser } from '../auth/session.j
 import { audit, type Ctx } from '../context.js';
 import { ranks, sessions, users } from '../db/schema.js';
 import { emailSchema, HttpError, optionalText, parse, requiredText } from '../lib/http.js';
+import { isRealDate } from '../lib/dates.js';
 import { processAvatar } from '../lib/images.js';
 import { contactMail } from '../lib/mailer.js';
 import { getSetting } from '../lib/settings.js';
@@ -16,6 +17,13 @@ import { canAssignRank, editableFields, findPerson, listPeople, personDto } from
 
 const AVATAR_NAME = /^[0-9a-f-]{36}\.webp$/;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+
+const birthDateSchema = z
+  .string()
+  .refine((v) => isRealDate(v) && v >= '1900-01-01' && v <= new Date().toISOString().slice(0, 10), {
+    message: 'kein gültiges Geburtsdatum',
+  })
+  .nullable();
 
 const phoneSchema = optionalText(30).refine((v) => v === null || /^[+0-9 ()/-]+$/.test(v), {
   message: 'nur Ziffern, Leerzeichen und + ( ) / -',
@@ -29,6 +37,7 @@ const contactSchema = z.object({
   phone: phoneSchema.optional(),
   drivingLicense: optionalText(200).optional(),
   specialization: optionalText(200).optional(),
+  birthDate: birthDateSchema.optional(),
   email: emailSchema.nullable().optional(),
 });
 
@@ -39,6 +48,7 @@ const updateSchema = z
     phone: phoneSchema,
     drivingLicense: optionalText(200),
     specialization: optionalText(200),
+    birthDate: birthDateSchema,
     rankId: z.uuid(),
     // Only contacts may be without
     email: emailSchema.nullable(),
@@ -148,6 +158,7 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
         phone: body.phone ?? null,
         drivingLicense: body.drivingLicense ?? null,
         specialization: body.specialization ?? null,
+        birthDate: body.birthDate ?? null,
         group: rank.defaultGroup,
         hasLogin: false,
         sortOrder: (order?.max ?? 0) + 1,

@@ -33,6 +33,7 @@ const DEFAULT_MATRIX: { group: Group; permission: string }[] = [
     'users.invite',
     'people.editMannschaft',
     'people.kaderNotes',
+    'people.birthdays',
   ].map((permission) => ({ group: 'kader' as const, permission })),
   { group: 'mannschaft', permission: 'chats.create' },
 ];

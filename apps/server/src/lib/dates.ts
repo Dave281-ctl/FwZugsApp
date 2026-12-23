@@ -29,6 +29,17 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
+/** The next birthday from today on (today included); 29 February is on the 28th otherwise. */
+export function nextBirthday(birthDate: string, today: string): string {
+  const at = (year: number) => {
+    const day = `${year}${birthDate.slice(4)}`;
+    return isRealDate(day) ? day : `${year}-02-28`;
+  };
+  const year = Number(today.slice(0, 4));
+  const thisYear = at(year);
+  return thisYear >= today ? thisYear : at(year + 1);
+}
+
 export function isRealDate(day: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
   const d = new Date(`${day}T00:00:00Z`);

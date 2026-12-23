@@ -6,7 +6,7 @@
   import { api, errorMessage } from '../lib/api';
   import { chats, startMention } from '../lib/chats.svelte';
   import { navigate } from '../lib/router.svelte';
-  import { formatDateTime, formatFieldDate } from '../lib/format';
+  import { formatDateTime, formatFieldDate, localToday } from '../lib/format';
   import { app, can, displayName } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
   import type { CustomField, Person } from '../lib/types';
@@ -90,6 +90,13 @@
       .catch(() => {});
     if (can('people.kaderNotes')) loadNote().catch(() => {});
   });
+
+  /** Full years until today. */
+  function age(birthDate: string) {
+    const today = localToday();
+    const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4));
+    return today.slice(5) < birthDate.slice(5) ? years - 1 : years;
+  }
 
   const tel = (phone: string) => phone.replace(/[^+0-9]/g, '');
 </script>
@@ -178,6 +185,15 @@
           <span class="sub">Spezialisierung</span><span>{person.specialization ?? '–'}</span>
         </span>
       </div>
+      {#if person.birthDate}
+        <div class="list-item">
+          <span class="leading"><Icon name="calendar" /></span>
+          <span class="grow">
+            <span class="sub">Geburtstag</span>
+            <span>{formatFieldDate(person.birthDate)} · {age(person.birthDate)} Jahre</span>
+          </span>
+        </div>
+      {/if}
       {#each fields as f (f.id)}
         <div class="list-item">
           <span class="leading"><Icon name="fields" /></span>
