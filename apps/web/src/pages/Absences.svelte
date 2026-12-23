@@ -109,7 +109,7 @@
           </button>
         </div>
       {/each}
-      <form class="add" class:line={list.length > 0} onsubmit={add}>
+      <form class={['add', { line: list.length > 0 }]} onsubmit={add}>
         <div class="two">
           <label class="field">
             <span>Erster Tag</span>

@@ -47,7 +47,7 @@
       aria-checked={mine.includes(i)}
       onclick={() => toggle(i)}
     >
-      <span class="mark" class:on={mine.includes(i)}>
+      <span class={['mark', { on: mine.includes(i) }]}>
         {#if mine.includes(i)}<Icon name="check" size={14} />{/if}
       </span>
       <span class="label">{o.text}</span>

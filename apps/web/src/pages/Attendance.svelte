@@ -120,7 +120,7 @@
           <button
             role="radio"
             aria-checked={round === value}
-            class:active={round === value}
+            class={{ active: round === value }}
             onclick={() => (round = value)}
           >
             {label}
@@ -137,7 +137,7 @@
     </div>
 
     {#snippet tick(present: boolean)}
-      <span class="tick" class:present>
+      <span class={['tick', { present }]}>
         {#if present}<Icon name="check" size={24} />{/if}
       </span>
     {/snippet}
@@ -148,10 +148,9 @@
         <div class="card">
           {#each g.people as p (p.id)}
             <button
-              class="list-item big"
+              class={['list-item big', { off: p.declined && !p[round] }]}
               role="checkbox"
               aria-checked={p[round]}
-              class:off={p.declined && !p[round]}
               onclick={() => toggle('people', p)}
             >
               <Avatar person={p} size={40} />

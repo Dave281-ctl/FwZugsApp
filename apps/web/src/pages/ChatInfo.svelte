@@ -138,7 +138,7 @@
           </button>
         {/if}
         {#each chat.members as p (p.id)}
-          <div class="list-item" class:contact={!p.hasLogin}>
+          <div class={['list-item', { contact: !p.hasLogin }]}>
             <Avatar person={p} size={36} />
             <span class="grow">
               <span class="title">{displayName(p)}</span>

@@ -23,12 +23,12 @@
   }
 </script>
 
-<div class="todo" class:done>
+<div class={['todo', { done }]}>
   <CheckButton checked={done} label={`«${todo.text}» erledigt`} onclick={toggle} />
   <a class="grow" href="/termine/{todo.eventId}/todo/{todo.id}">
     <span class="text">{todo.text}</span>
     <span class="sub">
-      <span class:late>
+      <span class={{ late }}>
         {late
           ? `überfällig seit ${formatDay(todo.dueDate, today)}`
           : todo.dueDate === today

@@ -67,7 +67,7 @@
         <button
           role="radio"
           aria-checked={me.settings.theme === value}
-          class:active={me.settings.theme === value}
+          class={{ active: me.settings.theme === value }}
           onclick={() => setTheme(value as Theme)}
         >
           {label}

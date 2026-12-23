@@ -368,14 +368,14 @@
           <div class="segmented">
             <button
               type="button"
-              class:active={form.group === 'mannschaft'}
+              class={{ active: form.group === 'mannschaft' }}
               onclick={() => (form.group = 'mannschaft')}
             >
               Mannschaft
             </button>
             <button
               type="button"
-              class:active={form.group === 'kader'}
+              class={{ active: form.group === 'kader' }}
               onclick={() => (form.group = 'kader')}
             >
               Kader

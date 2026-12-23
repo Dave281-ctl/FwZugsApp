@@ -4,7 +4,7 @@
 
 {#if toast.message}
   {#key toast.id}
-    <div class="toast" class:error={toast.kind === 'error'} role="status">
+    <div class={['toast', { error: toast.kind === 'error' }]} role="status">
       <button onclick={() => (toast.message = '')}>{toast.message}</button>
     </div>
   {/key}

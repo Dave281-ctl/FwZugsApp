@@ -70,7 +70,7 @@
     <h2 class="section-title">Push eingeschaltet · {active} von {data.people.length}</h2>
     <div class="card">
       {#each data.people as p (p.id)}
-        <div class="list-item" class:none={p.devices.length === 0}>
+        <div class={['list-item', { none: p.devices.length === 0 }]}>
           <Avatar person={p} size={36} />
           <span class="grow">
             <span class="title">{displayName(p)}</span>
@@ -97,11 +97,7 @@
             <span class="sub">{formatDateTime(l.at)} · {l.device ?? ''}</span>
             {#if l.error}<span class="error-text small">{l.error}</span>{/if}
           </span>
-          <span
-            class="badge"
-            class:yes={l.status === 'delivered'}
-            class:urgent={l.status === 'failed'}
-          >
+          <span class={['badge', { yes: l.status === 'delivered', urgent: l.status === 'failed' }]}>
             {STATUS[l.status]}
           </span>
         </div>

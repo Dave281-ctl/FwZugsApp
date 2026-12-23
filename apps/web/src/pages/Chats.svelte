@@ -30,7 +30,7 @@
           <ChatAvatar chat={c} />
           <span class="grow">
             <span class="top">
-              <span class="title" class:bold={c.unread > 0}>
+              <span class={['title', { bold: c.unread > 0 }]}>
                 {c.title}
                 {#if c.date}<span class="muted">{formatDayShort(c.date)}</span>{/if}
               </span>

@@ -95,7 +95,7 @@
                 <button
                   role="radio"
                   aria-checked={settings.types.message[channel] === value}
-                  class:active={settings.types.message[channel] === value}
+                  class={{ active: settings.types.message[channel] === value }}
                   onclick={() => {
                     if (!settings) return;
                     settings.types.message[channel] = value;
