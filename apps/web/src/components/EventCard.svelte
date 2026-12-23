@@ -25,6 +25,13 @@
   const away = $derived(event.myStatus === 'abgemeldet');
   const countdown = $derived(event.date ? formatCountdown(event.date, today) : '');
   const unofficial = $derived(!event.category.official);
+  /** Responsible persons first (with a ring), then the rest of the Kader. */
+  const faces = $derived([
+    ...event.responsible.map((p) => ({ ...p, ring: true })),
+    ...event.kader
+      .filter((k) => !event.responsible.some((r) => r.id === k.id))
+      .map((p) => ({ ...p, ring: false })),
+  ]);
   /** Left: «Kann nicht» (or take it back). Right: «Bin dabei», unofficial events only. */
   const leftStatus = $derived<Status>(away ? 'offen' : 'abgemeldet');
   const canRight = $derived(unofficial && event.myStatus !== 'dabei');
@@ -116,12 +123,14 @@
     </span>
     <span class="row">
       <span class="when">{formatWhen(event, today)}</span>
-      {#if show.avatars && event.kader.length > 0}
+      {#if show.avatars && faces.length > 0}
         <span class="avatars">
-          {#each event.kader.slice(0, 6) as p (p.id)}
-            <span class="av" class:off={p.away}><Avatar person={p} size={28} /></span>
+          {#each faces.slice(0, 6) as p (p.id)}
+            <span class="av" class:off={p.away} class:ring={p.ring}>
+              <Avatar person={p} size={28} />
+            </span>
           {/each}
-          {#if event.kader.length > 6}<span class="more">+{event.kader.length - 6}</span>{/if}
+          {#if faces.length > 6}<span class="more">+{faces.length - 6}</span>{/if}
         </span>
       {/if}
     </span>
@@ -270,6 +279,17 @@
 
   .av + .av {
     margin-left: -6px;
+  }
+
+  /* Responsible: a ring in the app colour, outside the white separating edge */
+  .av.ring {
+    box-shadow: 0 0 0 2px var(--color-primary);
+    position: relative;
+    z-index: 1;
+  }
+
+  .av.ring + .av {
+    margin-left: -2px;
   }
 
   .av.off {
