@@ -4,6 +4,8 @@ ARG NODE_IMAGE=docker.io/library/node:22.24-alpine3.25
 FROM ${NODE_IMAGE}
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
   /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
+# Security fixes of Alpine (e.g. busybox) before a new Node image is out
+RUN apk upgrade --no-cache
 ENV NODE_ENV=production NODE_OPTIONS=--disable-warning=ExperimentalWarning
 WORKDIR /updater
 COPY package.json ./
