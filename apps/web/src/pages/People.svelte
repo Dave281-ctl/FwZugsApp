@@ -80,21 +80,19 @@
     <div class="card">
       {#each filtered as p (p.id)}
         {@const rest = (admin ? adminLine(p) : [subline(p)]).filter(Boolean).join(' · ')}
-        <div class="list-item person" class:inactive={!p.isActive} class:contact={!p.hasLogin}>
+        <div class="list-item person" class:inactive={!p.isActive}>
           <a
             class="person-link"
             href={admin ? `/personen/${p.id}/bearbeiten` : `/personen/${p.id}`}
           >
-            <Avatar person={p} />
+            <span class="ring" class:kader={p.group === 'kader'}><Avatar person={p} /></span>
             <span class="grow">
               <span class="title">
                 {#if p.rank}<span class="muted">{p.rank.short}</span>{/if}
                 {displayName(p)}
               </span>
               <span class="sub">
-                {#if !p.hasLogin}<span class="no-login">Kein Login</span>{rest
-                    ? ' · '
-                    : ''}{/if}{rest}
+                {[rest, p.hasLogin ? '' : 'kein Login'].filter(Boolean).join(' · ')}
               </span>
             </span>
           </a>
@@ -110,6 +108,9 @@
         </div>
       {/each}
     </div>
+    {#if people.some((p) => p.group === 'kader')}
+      <p class="hint content legend"><span class="ring kader dot"></span> Kader</p>
+    {/if}
   {/if}
 </div>
 
@@ -132,16 +133,27 @@
     opacity: 0.5;
   }
 
-  /* Contacts without login: listed, but clearly not reachable in the app */
-  .contact {
-    background: var(--surface-2);
+  /* Kader: only a fine ring around the picture. One list for everyone, one team. */
+  .ring {
+    display: flex;
+    flex: none;
+    padding: 2px;
+    border-radius: 50%;
   }
 
-  .contact .person-link {
-    opacity: 0.6;
+  .ring.kader {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 70%, transparent);
   }
 
-  .no-login {
-    font-weight: 600;
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    padding: 0;
   }
 </style>
