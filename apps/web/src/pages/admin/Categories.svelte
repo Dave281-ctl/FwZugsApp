@@ -82,10 +82,18 @@
       <input class="input" required maxlength="40" bind:value={draft.name} />
     </label>
     <div class="segmented">
-      <button type="button" class:active={draft.official} onclick={() => (draft.official = true)}>
+      <button
+        type="button"
+        class={{ active: draft.official }}
+        onclick={() => (draft.official = true)}
+      >
         Offiziell
       </button>
-      <button type="button" class:active={!draft.official} onclick={() => (draft.official = false)}>
+      <button
+        type="button"
+        class={{ active: !draft.official }}
+        onclick={() => (draft.official = false)}
+      >
         Inoffiziell
       </button>
     </div>
@@ -120,7 +128,7 @@
               aria-checked={draft.icon === key}
               aria-label={label}
               title={label}
-              class:active={draft.icon === key}
+              class={{ active: draft.icon === key }}
               onclick={() => (draft.icon = key)}
             >
               <CategoryIcon category={{ icon: key, iconUrl: null, color: draft.color }} size={26} />

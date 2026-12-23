@@ -146,7 +146,7 @@
       <span class="muted">So weit im Voraus</span>
       <div class="segmented">
         {#each AHEAD as [days, label] (days)}
-          <button class:active={birthdayDays === days} onclick={() => setAhead(days)}>
+          <button class={{ active: birthdayDays === days }} onclick={() => setAhead(days)}>
             {label}
           </button>
         {/each}
@@ -162,7 +162,10 @@
       <span class="muted">Darstellung</span>
       <div class="segmented">
         {#each [['dark', 'Dunkel'], ['light', 'Hell'], ['system', 'Wie System']] as [value, label] (value)}
-          <button class:active={defaults.theme === value} onclick={() => setTheme(value as Theme)}>
+          <button
+            class={{ active: defaults.theme === value }}
+            onclick={() => setTheme(value as Theme)}
+          >
             {label}
           </button>
         {/each}

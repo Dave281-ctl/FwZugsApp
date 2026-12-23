@@ -247,8 +247,7 @@
     {#if event.canRespond}
       <div class="answer">
         <button
-          class="btn btn-outline"
-          class:yes={event.myStatus === 'dabei'}
+          class={['btn btn-outline', { yes: event.myStatus === 'dabei' }]}
           aria-pressed={event.myStatus === 'dabei'}
           disabled={busy}
           onclick={() => respond('dabei')}
@@ -257,8 +256,7 @@
           {event.category.official ? 'Dabei' : 'Bin dabei'}
         </button>
         <button
-          class="btn btn-outline"
-          class:no={event.myStatus === 'abgemeldet'}
+          class={['btn btn-outline', { no: event.myStatus === 'abgemeldet' }]}
           aria-pressed={event.myStatus === 'abgemeldet'}
           disabled={busy}
           onclick={() => respond('abgemeldet')}
@@ -354,9 +352,9 @@
       <h2 class="section-title">{g.title} · {count(g.people)}</h2>
       <div class="card">
         {#each g.people as p (p.id)}
-          <div class="list-item person" class:away={p.status === 'abgemeldet'}>
+          <div class={['list-item person', { away: p.status === 'abgemeldet' }]}>
             <a class="person-link" href="/personen/{p.id}">
-              <span class="face" class:ring={p.responsible}><Avatar person={p} size={36} /></span>
+              <span class={['face', { ring: p.responsible }]}><Avatar person={p} size={36} /></span>
               <span class="grow">
                 <span class="title">
                   {#if p.rankShort}<span class="muted">{p.rankShort}</span>{/if}
@@ -373,8 +371,7 @@
             </a>
             <svelte:element
               this={p.canSet ? 'button' : 'span'}
-              class="answer"
-              class:settable={p.canSet}
+              class={['answer', { settable: p.canSet }]}
               role={p.canSet ? 'button' : undefined}
               aria-label={p.canSet ? `Teilnahme von ${displayName(p)} setzen` : undefined}
               onclick={p.canSet ? () => (answering = p) : undefined}
@@ -463,9 +460,10 @@
     <div class="content answers">
       {#each ANSWERS as [value, label] (value)}
         <button
-          class="btn btn-block"
-          class:btn-primary={p.status === value}
-          class:btn-outline={p.status !== value}
+          class={[
+            'btn btn-block',
+            { 'btn-primary': p.status === value, 'btn-outline': p.status !== value },
+          ]}
           disabled={busy}
           onclick={() => answerFor(p, value)}
         >

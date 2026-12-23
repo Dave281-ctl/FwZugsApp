@@ -182,8 +182,7 @@
           <button
             type="button"
             role="radio"
-            class="category"
-            class:active={form.categoryId === c.id}
+            class={['category', { active: form.categoryId === c.id }]}
             aria-checked={form.categoryId === c.id}
             onclick={() => (form.categoryId = c.id)}
           >
@@ -201,10 +200,10 @@
 
         <div class="field">
           <div class="segmented">
-            <button type="button" class:active={dated} onclick={() => (dated = true)}>
+            <button type="button" class={{ active: dated }} onclick={() => (dated = true)}>
               Mit Datum
             </button>
-            <button type="button" class:active={!dated} onclick={() => (dated = false)}>
+            <button type="button" class={{ active: !dated }} onclick={() => (dated = false)}>
               Noch kein Datum
             </button>
           </div>
@@ -222,8 +221,7 @@
                 <button
                   type="button"
                   role="radio"
-                  class="category"
-                  class:active
+                  class={['category', { active }]}
                   aria-checked={active}
                   onclick={() => {
                     form.startTime = t.start;

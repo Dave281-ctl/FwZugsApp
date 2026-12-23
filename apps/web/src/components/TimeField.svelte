@@ -40,7 +40,7 @@
 
 <div class="field">
   <span>{label}</span>
-  <button type="button" class="input time" class:empty={!value} onclick={show}>
+  <button type="button" class={['input time', { empty: !value }]} onclick={show}>
     {value || '–'}
   </button>
 </div>
@@ -61,7 +61,7 @@
       <p class="label">Stunde</p>
       <div class="grid">
         {#each HOURS as h (h)}
-          <button type="button" class:active={hour === h} onclick={() => (hour = h)}>
+          <button type="button" class={{ active: hour === h }} onclick={() => (hour = h)}>
             {pad(h)}
           </button>
         {/each}
@@ -71,7 +71,7 @@
         {#each MINUTES as m (m)}
           <button
             type="button"
-            class:active={hour !== null && value.startsWith(pad(hour)) && minute === m}
+            class={{ active: hour !== null && value.startsWith(pad(hour)) && minute === m }}
             disabled={hour === null}
             onclick={() => hour !== null && set(`${pad(hour)}:${pad(m)}`)}
           >

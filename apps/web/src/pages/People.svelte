@@ -80,12 +80,12 @@
     <div class="card">
       {#each filtered as p (p.id)}
         {@const rest = (admin ? adminLine(p) : [subline(p)]).filter(Boolean).join(' · ')}
-        <div class="list-item person" class:inactive={!p.isActive}>
+        <div class={['list-item person', { inactive: !p.isActive }]}>
           <a
             class="person-link"
             href={admin ? `/personen/${p.id}/bearbeiten` : `/personen/${p.id}`}
           >
-            <span class="ring" class:kader={p.group === 'kader'}><Avatar person={p} /></span>
+            <span class={['ring', { kader: p.group === 'kader' }]}><Avatar person={p} /></span>
             <span class="grow">
               <span class="title">
                 {#if p.rank}<span class="muted">{p.rank.short}</span>{/if}

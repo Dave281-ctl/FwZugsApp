@@ -39,7 +39,7 @@
   </p>
   <div class="card">
     {#each devices as d (d.id)}
-      <div class="list-item" class:revoked={d.revoked}>
+      <div class={['list-item', { revoked: d.revoked }]}>
         <span class="grow">
           <span class="title">{displayName(d.user)}</span>
           <span class="sub">

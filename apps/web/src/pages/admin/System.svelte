@@ -196,7 +196,7 @@
       <div class="card">
         {#each u.history as h (h.id)}
           <div class="list-item">
-            <span class="leading" class:failed={!h.ok}>
+            <span class={['leading', { failed: !h.ok }]}>
               <Icon name={h.ok ? 'check' : 'close'} />
             </span>
             <span class="grow">

@@ -17,7 +17,7 @@
   {disabled}
   {onclick}
 >
-  <span class:checked>
+  <span class={{ checked }}>
     {#if checked}<Icon name="check" size={18} />{/if}
   </span>
 </button>

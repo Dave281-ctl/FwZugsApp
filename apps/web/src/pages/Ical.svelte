@@ -85,7 +85,7 @@
           <button
             role="radio"
             aria-checked={ical.events === value}
-            class:active={ical.events === value}
+            class={{ active: ical.events === value }}
             onclick={() => choose(value)}
           >
             {label}

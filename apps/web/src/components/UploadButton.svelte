@@ -58,7 +58,7 @@
   }
 </script>
 
-<label class="btn btn-outline" class:busy={progress !== null}>
+<label class={['btn btn-outline', { busy: progress !== null }]}>
   <Icon name="upload" size={20} />
   <span aria-live="polite">
     {#if progress === null}{label}

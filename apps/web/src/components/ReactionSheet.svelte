@@ -32,7 +32,7 @@
     <span class="all">Alle {message.reactions.length}</span>
     {#each counts as c (c.emoji)}
       <button
-        class:mine={c.emoji === mine}
+        class={{ mine: c.emoji === mine }}
         aria-pressed={c.emoji === mine}
         aria-label="{c.emoji}, {c.count} Mal{c.emoji === mine ? ', deine Reaktion' : ''}"
         onclick={() => onreact(c.emoji === mine ? null : c.emoji)}

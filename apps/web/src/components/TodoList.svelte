@@ -120,8 +120,7 @@
 <div class="card">
   {#each todos.list as t (t.id)}
     <div
-      class="list-item"
-      class:highlighted={highlighted === t.id}
+      class={['list-item', { highlighted: highlighted === t.id }]}
       {@attach (node) => show(node, t.id)}
     >
       <CheckButton
@@ -136,12 +135,12 @@
         role={todos.canManage ? 'button' : undefined}
         onclick={todos.canManage ? () => open(t) : undefined}
       >
-        <span class="text" class:done={t.done}>{t.text}</span>
+        <span class={['text', { done: t.done }]}>{t.text}</span>
         {#if who(t) || t.dueDate}
           <span class="sub">
             {who(t)}{who(t) && t.dueDate ? ' · ' : ''}
             {#if t.dueDate}
-              <span class:late={!t.done && t.dueDate < today}>
+              <span class={{ late: !t.done && t.dueDate < today }}>
                 {!t.done && t.dueDate < today ? 'überfällig seit' : 'bis'}
                 {formatDay(t.dueDate, today)}
               </span>

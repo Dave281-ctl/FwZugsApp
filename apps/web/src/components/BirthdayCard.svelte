@@ -10,7 +10,7 @@
   const isToday = $derived(birthday.date === today);
 </script>
 
-<a class="birthday" class:today={isToday} href="/personen/{birthday.id}">
+<a class={['birthday', { today: isToday }]} href="/personen/{birthday.id}">
   <Avatar person={birthday} size={32} />
   <span class="grow">
     <span class="text">🎂 {displayName(birthday)} wird {birthday.age}</span>

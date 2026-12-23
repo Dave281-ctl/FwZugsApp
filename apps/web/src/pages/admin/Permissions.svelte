@@ -36,8 +36,8 @@
   <TopBar title="Rechte der Gruppen" back="/admin" />
   <div class="content">
     <div class="segmented">
-      <button class:active={group === 'kader'} onclick={() => (group = 'kader')}>Kader</button>
-      <button class:active={group === 'mannschaft'} onclick={() => (group = 'mannschaft')}>
+      <button class={{ active: group === 'kader' }} onclick={() => (group = 'kader')}>Kader</button>
+      <button class={{ active: group === 'mannschaft' }} onclick={() => (group = 'mannschaft')}>
         Mannschaft
       </button>
     </div>

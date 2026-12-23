@@ -100,7 +100,7 @@
   }
 </script>
 
-<div class="line" class:own class:first id="m-{m.id}">
+<div class={['line', { own, first }]} id="m-{m.id}">
   {#if named && !own}
     <span class="who">
       {#if first && m.author}<Avatar person={m.author} size={30} />{/if}
@@ -109,9 +109,7 @@
   <div class="column">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-      class="bubble"
-      class:highlighted
-      class:deleted={m.deleted}
+      class={['bubble', { highlighted, deleted: m.deleted }]}
       onpointerdown={down}
       onpointermove={move}
       onpointerup={cancel}
@@ -139,7 +137,7 @@
           </button>
         {/if}
         {#if photos.length > 0}
-          <div class="photos" class:many={photos.length > 1}>
+          <div class={['photos', { many: photos.length > 1 }]}>
             {#each photos as p (p.id)}
               <button aria-label="Foto {p.name} öffnen" onclick={() => onphoto(p)}>
                 <img
@@ -170,7 +168,7 @@
           {/if}
         {/if}
         {#if m.text}
-          <span class="text" class:question={m.kind === 'poll'}>
+          <span class={['text', { question: m.kind === 'poll' }]}>
             {#each text as p, i (i)}
               {#if p.kind === 'link'}
                 <a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>
@@ -187,7 +185,7 @@
         {formatTime(m.createdAt)}
         {#if own && !m.deleted}
           <span
-            class:read={readByAll}
+            class={{ read: readByAll }}
             role="img"
             aria-label={readByAll ? 'von allen gelesen' : 'gesendet'}
           >

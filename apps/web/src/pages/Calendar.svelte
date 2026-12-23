@@ -87,10 +87,14 @@
     {/each}
     {#each days as day (day)}
       <button
-        class="day"
-        class:other={day.slice(0, 7) !== calendar.month}
-        class:today={day === today}
-        class:selected={day === calendar.selected}
+        class={[
+          'day',
+          {
+            other: day.slice(0, 7) !== calendar.month,
+            today: day === today,
+            selected: day === calendar.selected,
+          },
+        ]}
         aria-pressed={day === calendar.selected}
         aria-label={dayLabel(day)}
         onclick={() => select(day)}

@@ -408,7 +408,7 @@
   });
 </script>
 
-<div class="chat" class:keyboard {@attach fitKeyboard}>
+<div class={['chat', { keyboard }]} {@attach fitKeyboard}>
   <header>
     <button class="icon-btn" aria-label="Zurück" onclick={() => goBack(back)}>
       <Icon name="back" />
@@ -512,10 +512,10 @@
       allEmojis = false;
     }}
   >
-    <div class="emojis" class:all={allEmojis}>
+    <div class={['emojis', { all: allEmojis }]}>
       {#each allEmojis ? [...QUICK, ...MORE] : QUICK as emoji (emoji)}
         <button
-          class:mine={mine(m) === emoji}
+          class={{ mine: mine(m) === emoji }}
           aria-label="Mit {emoji} reagieren"
           onclick={() => react(m, mine(m) === emoji ? null : emoji)}
         >
