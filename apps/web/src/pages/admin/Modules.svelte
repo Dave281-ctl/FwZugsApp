@@ -10,6 +10,25 @@
   let modules = $state<Modules | null>(null);
   let contact = $state<ContactButtons | null>(null);
   let defaults = $state<{ theme: Theme; list: ListSettings } | null>(null);
+  let birthdayDays = $state(365);
+
+  const AHEAD: [number, string][] = [
+    [14, '2 Wochen'],
+    [31, '1 Monat'],
+    [92, '3 Monate'],
+    [365, '1 Jahr'],
+  ];
+
+  async function setAhead(days: number) {
+    const before = birthdayDays;
+    birthdayDays = days;
+    try {
+      await api.put('/api/admin/settings/birthdays', { days });
+    } catch (err) {
+      birthdayDays = before;
+      showToast(errorMessage(err), 'error');
+    }
+  }
 
   $effect(() => {
     api
@@ -17,8 +36,10 @@
         modules: Modules;
         contact: ContactButtons;
         userDefaults: { theme: Theme; list: ListSettings };
+        birthdays: { days: number };
       }>('/api/admin/settings')
       .then((s) => {
+        birthdayDays = s.birthdays.days;
         modules = s.modules;
         contact = s.contact;
         defaults = s.userDefaults;
@@ -119,6 +140,22 @@
       />
     </div>
     <p class="hint content">Gilt für alle. Die letzten zwei brauchen das Modul Chat.</p>
+
+    <h2 class="section-title">Geburtstage in der Terminliste</h2>
+    <div class="card padded">
+      <span class="muted">So weit im Voraus</span>
+      <div class="segmented">
+        {#each AHEAD as [days, label] (days)}
+          <button class:active={birthdayDays === days} onclick={() => setAhead(days)}>
+            {label}
+          </button>
+        {/each}
+      </div>
+    </div>
+    <p class="hint content">
+      Sehen nur Personen mit dem Recht «Geburtstage sehen» (standardmässig das Kader). Jede Person
+      kann sie unter «Darstellung Terminliste» ausblenden.
+    </p>
 
     <h2 class="section-title">Standard für neue Benutzer</h2>
     <div class="card padded">

@@ -19,6 +19,7 @@ import { isPermission, PERMISSIONS, PERMISSION_KEYS } from '../lib/permissions.j
 import {
   brandingSchema,
   contactSchema,
+  birthdaysSchema,
   getSetting,
   modulesSchema,
   planningSchema,
@@ -189,14 +190,15 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/admin/settings', async (req) => {
     requireAdmin(req);
-    const [branding, modules, planning, contact, userDefaults] = await Promise.all([
+    const [branding, modules, planning, contact, userDefaults, birthdays] = await Promise.all([
       getSetting(db, 'branding'),
       getSetting(db, 'modules'),
       getSetting(db, 'planning'),
       getSetting(db, 'contact'),
       getSetting(db, 'userDefaults'),
+      getSetting(db, 'birthdays'),
     ]);
-    return { branding, modules, planning, contact, userDefaults };
+    return { branding, modules, planning, contact, userDefaults, birthdays };
   });
 
   app.put('/api/admin/settings/modules', async (req) => {
@@ -213,6 +215,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: Ctx) {
     requireAdmin(req);
     await setSetting(db, 'contact', parse(contactSchema, req.body));
     return { ok: true };
+  });
+
+  app.put('/api/admin/settings/birthdays', async (req) => {
+    requireAdmin(req);
+    return setSetting(db, 'birthdays', parse(birthdaysSchema, req.body));
   });
 
   app.put('/api/admin/settings/user-defaults', async (req) => {
