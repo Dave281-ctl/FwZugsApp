@@ -112,12 +112,10 @@
     <span class="row">
       <CategoryIcon category={event.category} size={26} />
       <span class="name" {@attach fitText({ min: 17, max: 26 })}>{event.title}</span>
+      {#if countdown}<span class="countdown">{countdown}</span>{/if}
     </span>
     <span class="row">
-      <span class="when">
-        <span class="date">{formatWhen(event, today)}</span>
-        {#if countdown}<span class="countdown">·&nbsp;{countdown}</span>{/if}
-      </span>
+      <span class="when">{formatWhen(event, today)}</span>
       {#if show.avatars && event.kader.length > 0}
         <span class="avatars">
           {#each event.kader.slice(0, 6) as p (p.id)}
@@ -240,27 +238,23 @@
     text-overflow: ellipsis;
   }
 
-  /* Takes no extra space: when it gets tight, the countdown shrinks first, then the date wraps */
   .when {
     flex: 1;
     min-width: 0;
-    display: flex;
-    align-items: baseline;
-    gap: 0.3em;
   }
 
-  .date {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
+  /* Small, at the end of the title line: the title gets a bit smaller, the card not higher */
   .countdown {
-    flex: 0 1000 auto;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: none;
+    align-self: flex-start;
+    margin-top: 4px;
+    font-size: 0.8rem;
     color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .event.away .countdown {
+    opacity: 0.5;
   }
 
   .avatars {
