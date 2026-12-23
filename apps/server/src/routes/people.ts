@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { and, eq, ne, sql } from 'drizzle-orm';
@@ -10,7 +10,7 @@ import { audit, type Ctx } from '../context.js';
 import { ranks, sessions, users } from '../db/schema.js';
 import { emailSchema, HttpError, optionalText, parse, requiredText } from '../lib/http.js';
 import { isRealDate } from '../lib/dates.js';
-import { processAvatar } from '../lib/images.js';
+import { avatarSource, cropAvatar, type Crop } from '../lib/images.js';
 import { mergePeople } from '../lib/merge.js';
 import { contactMail } from '../lib/mailer.js';
 import { getSetting } from '../lib/settings.js';
@@ -181,6 +181,7 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     await db.delete(users).where(eq(users.id, id));
     await removeAvatarFile(person.user.avatar);
+    await removeAvatarFile(person.user.avatarSource);
     await audit(ctx, req, {
       action: 'contact.delete',
       data: { name: [person.user.firstName, person.user.lastName].join(' ') },
@@ -228,8 +229,7 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!target.user.hasLogin || id === into) {
       throw new HttpError(400, 'Zusammenführen geht nur mit einem Konto mit Login.');
     }
-    const unused = await mergePeople(db, id, into);
-    await removeAvatarFile(unused);
+    for (const file of await mergePeople(db, id, into)) await removeAvatarFile(file);
     await audit(ctx, req, {
       action: 'contact.merge',
       targetUserId: into,
@@ -240,29 +240,94 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
     return personDto(merged.user, merged.rank, actor);
   });
 
+  const cropSchema = z.object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    size: z.number().gt(0).max(1),
+  });
+
+  /** Writes the new picture (and source), then removes the old files. */
+  async function saveAvatar(
+    person: NonNullable<Awaited<ReturnType<typeof findPerson>>>,
+    avatar: Buffer,
+    source: Buffer | null,
+  ) {
+    await mkdir(avatarDir, { recursive: true });
+    const name = `${randomUUID()}.webp`;
+    await writeFile(join(avatarDir, name), avatar);
+    let sourceName = person.user.avatarSource;
+    if (source) {
+      sourceName = `${randomUUID()}.webp`;
+      await writeFile(join(avatarDir, sourceName), source);
+    }
+    await db
+      .update(users)
+      .set({ avatar: name, avatarSource: sourceName, updatedAt: new Date() })
+      .where(eq(users.id, person.user.id));
+    await removeAvatarFile(person.user.avatar);
+    if (source) await removeAvatarFile(person.user.avatarSource);
+    return { avatarUrl: `/api/avatars/${name}` };
+  }
+
+  /** The picture with the part chosen in the app (field «crop» before the file). */
   app.put('/api/people/:id/avatar', async (req) => {
     const actor = requireUser(req);
     const { id } = parse(z.object({ id: z.uuid() }), req.params);
     const person = await loadEditable(actor, id, ['firstName']);
     const file = await req.file({ limits: { fileSize: MAX_IMAGE_BYTES, files: 1 } });
     if (!file) throw new HttpError(400, 'Kein Bild erhalten');
-    const input = await file.toBuffer();
-    const output = await processAvatar(input);
+    const field = file.fields.crop;
+    const raw = field && !Array.isArray(field) && field.type === 'field' ? field.value : null;
+    let crop: Crop | null = null;
+    if (typeof raw === 'string' && raw) {
+      try {
+        crop = parse(cropSchema, JSON.parse(raw));
+      } catch {
+        throw new HttpError(400, 'Ungültiger Bildausschnitt');
+      }
+    }
+    const source = await avatarSource(await file.toBuffer());
+    return saveAvatar(person, await cropAvatar(source, crop), source);
+  });
 
-    await mkdir(avatarDir, { recursive: true });
-    const name = `${randomUUID()}.webp`;
-    await writeFile(join(avatarDir, name), output);
-    await db.update(users).set({ avatar: name, updatedAt: new Date() }).where(eq(users.id, id));
-    await removeAvatarFile(person.user.avatar);
-    return { avatarUrl: `/api/avatars/${name}` };
+  /** Choose the part again, from the source (older pictures: from the picture itself). */
+  app.put('/api/people/:id/avatar/crop', async (req) => {
+    const actor = requireUser(req);
+    const { id } = parse(z.object({ id: z.uuid() }), req.params);
+    const crop = parse(cropSchema, req.body);
+    const person = await loadEditable(actor, id, ['firstName']);
+    const file = person.user.avatarSource ?? person.user.avatar;
+    if (!file) throw new HttpError(404, 'Kein Bild vorhanden');
+    const source = await readFile(join(avatarDir, file)).catch(() => {
+      throw new HttpError(404, 'Bild nicht gefunden');
+    });
+    // An old picture becomes the source, so a second change starts from it, not from a crop
+    const keep = person.user.avatarSource ? null : source;
+    return saveAvatar(person, await cropAvatar(source, crop), keep);
+  });
+
+  app.get('/api/people/:id/avatar/source', async (req, reply) => {
+    const actor = requireUser(req);
+    const { id } = parse(z.object({ id: z.uuid() }), req.params);
+    const person = await loadEditable(actor, id, ['firstName']);
+    const file = person.user.avatarSource ?? person.user.avatar;
+    if (!file || !AVATAR_NAME.test(file)) throw new HttpError(404, 'Kein Bild vorhanden');
+    const data = await readFile(join(avatarDir, file)).catch(() => {
+      throw new HttpError(404, 'Bild nicht gefunden');
+    });
+    return reply.header('Cache-Control', 'private, no-store').type('image/webp').send(data);
   });
 
   app.delete('/api/people/:id/avatar', async (req) => {
     const actor = requireUser(req);
     const { id } = parse(z.object({ id: z.uuid() }), req.params);
     const person = await loadEditable(actor, id, ['firstName']);
-    await db.update(users).set({ avatar: null, updatedAt: new Date() }).where(eq(users.id, id));
+    await db
+      .update(users)
+      .set({ avatar: null, avatarSource: null, updatedAt: new Date() })
+      .where(eq(users.id, id));
     await removeAvatarFile(person.user.avatar);
+    await removeAvatarFile(person.user.avatarSource);
     return { avatarUrl: null };
   });
 
