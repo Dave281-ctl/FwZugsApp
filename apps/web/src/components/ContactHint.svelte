@@ -15,18 +15,39 @@
   let person = $state<Person | null>(null);
   let draft = $state<string | null>(null);
   let busy = $state(false);
+  /** Missing address, entered right here. */
+  let email = $state('');
 
   const id = $derived(ids[index]);
+
+  const load = (personId: string) =>
+    api
+      .get<Person>(`/api/people/${personId}`)
+      .then((p) => (person = p))
+      .catch((err: unknown) => showToast(errorMessage(err), 'error'));
 
   $effect(() => {
     if (!id) return;
     person = null;
     draft = null;
-    api
-      .get<Person>(`/api/people/${id}`)
-      .then((p) => (person = p))
-      .catch((err: unknown) => showToast(errorMessage(err), 'error'));
+    email = '';
+    load(id);
   });
+
+  async function saveEmail(e: Event) {
+    e.preventDefault();
+    const p = person;
+    if (!p || !email.trim()) return;
+    busy = true;
+    try {
+      await api.patch(`/api/people/${p.id}`, { email: email.trim() });
+      await load(p.id);
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    } finally {
+      busy = false;
+    }
+  }
 
   function next() {
     if (index + 1 < ids.length) index += 1;
@@ -63,6 +84,7 @@
           firstName: p.firstName,
           lastName: p.lastName,
           rankId: p.rank?.id,
+          contactId: p.id,
         }),
       'Einladung verschickt',
     );
@@ -77,12 +99,19 @@
       </p>
 
       {#if !person.email}
-        <p class="hint">
-          Für eine Mail oder eine Einladung fehlt die E-Mail-Adresse.
-          {#if person.editable.includes('email')}
-            <a href="/personen/{person.id}/bearbeiten" onclick={onclose}>E-Mail erfassen</a>
-          {/if}
-        </p>
+        {#if person.editable.includes('email')}
+          <form onsubmit={saveEmail}>
+            <label class="field">
+              <span>E-Mail-Adresse für Mail oder Einladung</span>
+              <input class="input" type="email" required maxlength="200" bind:value={email} />
+            </label>
+            <button class="btn btn-primary btn-block" disabled={busy || !email.trim()}>
+              E-Mail speichern
+            </button>
+          </form>
+        {:else}
+          <p class="hint">Für eine Mail oder eine Einladung fehlt die E-Mail-Adresse.</p>
+        {/if}
       {:else if draft !== null}
         <form onsubmit={mail}>
           <label class="field">
@@ -113,10 +142,5 @@
   .btn-block + .btn-block,
   form + .btn-block {
     margin-top: 8px;
-  }
-
-  .hint a {
-    color: inherit;
-    font-weight: 600;
   }
 </style>

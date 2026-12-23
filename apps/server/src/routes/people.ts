@@ -5,12 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { requirePermission, requireUser, type AuthUser } from '../auth/session.js';
+import { requireAdmin, requirePermission, requireUser, type AuthUser } from '../auth/session.js';
 import { audit, type Ctx } from '../context.js';
 import { ranks, sessions, users } from '../db/schema.js';
 import { emailSchema, HttpError, optionalText, parse, requiredText } from '../lib/http.js';
 import { isRealDate } from '../lib/dates.js';
 import { processAvatar } from '../lib/images.js';
+import { mergePeople } from '../lib/merge.js';
 import { contactMail } from '../lib/mailer.js';
 import { getSetting } from '../lib/settings.js';
 import { canAssignRank, editableFields, findPerson, listPeople, personDto } from '../lib/people.js';
@@ -214,6 +215,30 @@ export function registerPeopleRoutes(app: FastifyInstance, ctx: Ctx) {
       return { ok: true };
     },
   );
+
+  /** Admin: a contact and the account of the same person become one (the account stays). */
+  app.post('/api/admin/people/:id/merge', async (req) => {
+    const actor = requireAdmin(req);
+    const { id } = parse(z.object({ id: z.uuid() }), req.params);
+    const { into } = parse(z.object({ into: z.uuid() }), req.body);
+    const [source, target] = await Promise.all([findPerson(db, id), findPerson(db, into)]);
+    if (!source || !target) throw new HttpError(404, 'Person nicht gefunden');
+    if (source.user.hasLogin)
+      throw new HttpError(400, 'Nur ein Kontakt ohne Login geht in einem Konto auf.');
+    if (!target.user.hasLogin || id === into) {
+      throw new HttpError(400, 'Zusammenführen geht nur mit einem Konto mit Login.');
+    }
+    const unused = await mergePeople(db, id, into);
+    await removeAvatarFile(unused);
+    await audit(ctx, req, {
+      action: 'contact.merge',
+      targetUserId: into,
+      data: { contact: [source.user.firstName, source.user.lastName].join(' ') },
+    });
+    const merged = await findPerson(db, into);
+    if (!merged) throw new HttpError(404, 'Person nicht gefunden');
+    return personDto(merged.user, merged.rank, actor);
+  });
 
   app.put('/api/people/:id/avatar', async (req) => {
     const actor = requireUser(req);

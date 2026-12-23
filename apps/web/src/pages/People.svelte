@@ -37,10 +37,18 @@
   });
 
   const subline = (p: Person) => [p.specialization, p.drivingLicense].filter(Boolean).join(' · ');
+  const sameName = (a: Person, b: Person) =>
+    `${a.firstName} ${a.lastName}`.trim().toLowerCase() ===
+    `${b.firstName} ${b.lastName}`.trim().toLowerCase();
+  /** A contact and an account with the same name: probably to be merged. */
+  const twin = (p: Person) =>
+    !p.hasLogin && people.some((x) => x.hasLogin && x.id !== p.id && sameName(x, p));
+
   const adminLine = (p: Person) => [
     p.group === 'kader' ? 'Kader' : 'Mannschaft',
     p.isAdmin ? 'Admin' : '',
     p.isActive ? '' : 'deaktiviert',
+    twin(p) ? 'gleicher Name wie ein Konto: zusammenführen?' : '',
   ];
 </script>
 

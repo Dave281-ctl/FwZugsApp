@@ -78,11 +78,31 @@ export function registerInvitationRoutes(app: FastifyInstance, ctx: Ctx) {
         firstName: optionalText(60).optional(),
         lastName: optionalText(60).optional(),
         rankId: z.uuid(),
+        /** Invites this contact without login: accepting turns it into the account. */
+        contactId: z.uuid().optional(),
       }),
       req.body,
     );
     if (await emailInUse(body.email)) {
       throw new HttpError(409, 'Mit dieser E-Mail-Adresse gibt es schon ein Konto.');
+    }
+    if (body.contactId) {
+      const [contact] = await db.select().from(users).where(eq(users.id, body.contactId));
+      if (!contact || contact.hasLogin || !contact.isActive) {
+        throw new HttpError(400, 'Diesen Kontakt ohne Login gibt es nicht.');
+      }
+      // The address belongs to the contact now, so the invitation finds it when accepted
+      const [other] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(sql`lower(${users.email})`, body.email));
+      if (other && other.id !== contact.id) {
+        throw new HttpError(409, 'Diese E-Mail-Adresse gehört schon einer anderen Person.');
+      }
+      await db
+        .update(users)
+        .set({ email: body.email, updatedAt: new Date() })
+        .where(eq(users.id, contact.id));
     }
     const [rank] = await db.select().from(ranks).where(eq(ranks.id, body.rankId));
     if (!rank) throw new HttpError(400, 'Unbekannter Dienstgrad');
