@@ -55,6 +55,8 @@ const eventBody = z
     include: idList,
     exclude: idList,
     eventKader: idList,
+    /** Optional: one or more persons responsible for the event (must be invited). */
+    responsible: idList,
   })
   .superRefine((e, c) => {
     const issue = (path: string, message: string) =>
@@ -185,6 +187,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
         ...personRef(p),
         group: p.user.group,
         status: p.status,
+        responsible: p.responsible,
         canSet: !isOver(e.event, today()) && mayRespondFor(viewer, p.user),
         ...(kaderArea || canEdit ? { eventKader: p.eventKader } : {}),
       })),
@@ -210,6 +213,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
                 .filter((o) => o.inclusion === 'out')
                 .map((o) => o.userId),
               eventKader: e.participants.filter((p) => p.eventKader).map((p) => p.user.id),
+              responsible: e.participants.filter((p) => p.responsible).map((p) => p.user.id),
             },
           }
         : {}),
@@ -255,7 +259,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
       // Reset the invitation, but keep everybody's answer
       await tx
         .update(eventParticipants)
-        .set({ inclusion: 'group', eventKader: false })
+        .set({ inclusion: 'group', eventKader: false, responsible: false })
         .where(eq(eventParticipants.eventId, id));
       for (const row of participantRows(id, body)) {
         await tx
@@ -263,7 +267,11 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
           .values(row)
           .onConflictDoUpdate({
             target: [eventParticipants.eventId, eventParticipants.userId],
-            set: { inclusion: row.inclusion, eventKader: row.eventKader },
+            set: {
+              inclusion: row.inclusion,
+              eventKader: row.eventKader,
+              responsible: row.responsible,
+            },
           });
       }
     });
@@ -366,7 +374,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
       .where(eq(eventCategories.id, body.categoryId));
     if (!category) throw new HttpError(400, 'Unbekannte Kategorie');
     const known = new Set((await db.select({ id: users.id }).from(users)).map((u) => u.id));
-    if ([...body.include, ...body.exclude, ...body.eventKader].some((id) => !known.has(id))) {
+    const ids = [...body.include, ...body.exclude, ...body.eventKader, ...body.responsible];
+    if (ids.some((id) => !known.has(id))) {
       throw new HttpError(400, 'Unbekannte Person');
     }
   }
@@ -394,7 +403,9 @@ function participantRows(eventId: string, b: EventBody) {
   const excluded = new Set(b.exclude);
   const included = new Set(b.include.filter((id) => !excluded.has(id)));
   const kader = new Set(b.eventKader);
-  return [...new Set([...excluded, ...included, ...kader])].map((userId) => ({
+  // Who is left out cannot be responsible
+  const responsible = new Set(b.responsible.filter((id) => !excluded.has(id)));
+  return [...new Set([...excluded, ...included, ...kader, ...responsible])].map((userId) => ({
     eventId,
     userId,
     inclusion: excluded.has(userId)
@@ -403,5 +414,6 @@ function participantRows(eventId: string, b: EventBody) {
         ? ('in' as const)
         : ('group' as const),
     eventKader: kader.has(userId),
+    responsible: responsible.has(userId),
   }));
 }

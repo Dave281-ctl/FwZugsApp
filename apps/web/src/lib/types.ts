@@ -211,6 +211,7 @@ export interface EventItem {
   myStatus: Status | null;
   canRespond: boolean;
   kader: (PersonRef & { away: boolean })[];
+  responsible: (PersonRef & { away: boolean })[];
 }
 
 export interface DocumentInfo {
@@ -277,6 +278,7 @@ export interface EventDetail extends EventItem {
     group: Group;
     status: Status;
     eventKader?: boolean;
+    responsible?: boolean;
     /** The viewer may set the answer (Kader for the Mannschaft, admin for all). */
     canSet: boolean;
   })[];
@@ -296,6 +298,7 @@ export interface EventDetail extends EventItem {
     include: string[];
     exclude: string[];
     eventKader: string[];
+    responsible: string[];
   };
 }
 

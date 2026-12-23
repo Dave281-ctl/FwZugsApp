@@ -308,6 +308,8 @@ export const eventParticipants = pgTable(
     status: statusEnum('status').notNull().default('offen'),
     /** Termin-Kader (plan 3.1): counts as Kader for this event only. */
     eventKader: boolean('event_kader').notNull().default(false),
+    /** Responsible for the event: shown with a ring in the list. */
+    responsible: boolean('responsible').notNull().default(false),
     updatedAt: updatedAt(),
   },
   (t) => [

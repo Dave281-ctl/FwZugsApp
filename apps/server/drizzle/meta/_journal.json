@@ -113,6 +113,13 @@
       "when": 1798058477780,
       "tag": "0015_profilbild_quelle",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798058915730,
+      "tag": "0016_verantwortliche",
+      "breakpoints": true
     }
   ]
 }
