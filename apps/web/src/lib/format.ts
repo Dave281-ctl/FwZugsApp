@@ -63,6 +63,17 @@ export function formatWhen(e: When, today: string): string {
   return `${start}, ${e.startTime}${e.endTime ? `–${e.endTime}` : ''}`;
 }
 
+/** «in 10 Tagen», «in 3 Wochen», «in 2 Monaten»; empty for today and the past. */
+export function formatCountdown(day: string, today: string): string {
+  const days = Math.round((asDate(day).getTime() - asDate(today).getTime()) / 86_400_000);
+  if (days <= 0) return '';
+  if (days === 1) return 'morgen';
+  if (days < 14) return `in ${days} Tagen`;
+  if (days < 60) return `in ${Math.round(days / 7)} Wochen`;
+  if (days < 548) return `in ${Math.round(days / 30.44)} Monaten`;
+  return `in ${Math.round(days / 365.25)} Jahren`;
+}
+
 /** «12.3.2027» for date values in custom fields. */
 export const formatFieldDate = (day: string) =>
   asDate(day).toLocaleDateString('de-CH', { timeZone: 'UTC' });
