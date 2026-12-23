@@ -24,6 +24,7 @@ export interface Participant {
   rank: RankRow | null;
   status: ParticipantStatus;
   eventKader: boolean;
+  responsible: boolean;
 }
 
 export interface LoadedEvent {
@@ -90,6 +91,7 @@ export async function loadEvents(
           rank,
           status: o?.status ?? ('offen' as const),
           eventKader: (o?.eventKader ?? false) && user.group === 'mannschaft',
+          responsible: o?.responsible ?? false,
         };
       });
     return { event, category, overrides, participants };
@@ -179,6 +181,9 @@ export function eventDto(viewer: AuthUser, e: LoadedEvent, today: string) {
     canRespond: mine !== undefined && !isOver(event, today),
     kader: e.participants
       .filter((p) => p.user.group === 'kader')
+      .map((p) => ({ ...personRef(p), away: p.status === 'abgemeldet' })),
+    responsible: e.participants
+      .filter((p) => p.responsible)
       .map((p) => ({ ...personRef(p), away: p.status === 'abgemeldet' })),
   };
 }

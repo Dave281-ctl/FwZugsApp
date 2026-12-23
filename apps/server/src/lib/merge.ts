@@ -38,7 +38,7 @@ const id = (name: string) => sql.identifier(name);
  * A contact without login and the account of the same person become one: everything that
  * belongs to the contact moves to the account. Where both have an entry (e.g. the same event),
  * the one of the account stays. Fields the account has not filled in are taken from the contact.
- * Returns the avatar file of the contact if it is no longer used.
+ * Returns the picture files of the contact that are no longer used.
  */
 export async function mergePeople(db: Db, sourceId: string, targetId: string) {
   return db.transaction(async (tx) => {
@@ -89,12 +89,13 @@ export async function mergePeople(db: Db, sourceId: string, targetId: string) {
         drivingLicense: target.drivingLicense ?? source.drivingLicense,
         specialization: target.specialization ?? source.specialization,
         avatar: target.avatar ?? source.avatar,
+        avatarSource: target.avatar ? target.avatarSource : source.avatarSource,
         rankId: target.rankId ?? source.rankId,
         updatedAt: new Date(),
       })
       .where(eq(users.id, targetId));
     // What is left of the contact (entries the account already had) goes with it
     await tx.delete(users).where(eq(users.id, sourceId));
-    return target.avatar && source.avatar ? source.avatar : null;
+    return target.avatar ? [source.avatar, source.avatarSource] : [];
   });
 }

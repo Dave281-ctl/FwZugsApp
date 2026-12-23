@@ -46,6 +46,7 @@
   let include = $state<string[]>([]);
   let exclude = $state<string[]>([]);
   let eventKader = $state<string[]>([]);
+  let responsible = $state<string[]>([]);
 
   $effect(() => {
     Promise.all([
@@ -85,7 +86,7 @@
       inviteKader: invite.inviteKader,
       inviteMannschaft: invite.inviteMannschaft,
     };
-    ({ include, exclude, eventKader } = invite);
+    ({ include, exclude, eventKader, responsible } = invite);
     more = Boolean(e.subtitle || e.endDate || eventKader.length > 0);
   }
 
@@ -110,6 +111,16 @@
 
   const invitedCount = (g: Group) => members(g).filter(isInvited).length;
   const possibleEventKader = $derived(members('mannschaft').filter(isInvited));
+  const invitedPeople = $derived(people.filter(isInvited));
+  // Someone who is no longer invited drops out of the responsible list
+  const chosenResponsible = $derived(invitedPeople.filter((p) => responsible.includes(p.id)));
+  const responsibleOptions = $derived(invitedPeople.filter((p) => !responsible.includes(p.id)));
+
+  function addResponsible(e: Event) {
+    const select = e.currentTarget as HTMLSelectElement;
+    if (select.value) responsible = [...responsible, select.value];
+    select.value = '';
+  }
 
   async function save(e: Event) {
     e.preventDefault();
@@ -133,6 +144,7 @@
       include,
       exclude,
       eventKader: eventKader.filter((x) => ids.has(x)),
+      responsible: chosenResponsible.map((p) => p.id),
     };
     try {
       if (id) {
@@ -312,6 +324,41 @@
         {/if}
       </div>
 
+      <h2 class="section-title">Verantwortlich (optional)</h2>
+      <div class="card">
+        {#each chosenResponsible as p (p.id)}
+          <div class="switch-row">
+            <span class="ring"><Avatar person={p} size={32} /></span>
+            <span class="grow"><span class="title">{displayName(p)}</span></span>
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label="{displayName(p)} entfernen"
+              onclick={() => (responsible = responsible.filter((x) => x !== p.id))}
+            >
+              <Icon name="close" size={20} />
+            </button>
+          </div>
+        {/each}
+        {#if responsibleOptions.length > 0}
+          <div class="content add-responsible">
+            <select
+              class="input"
+              aria-label="Verantwortliche Person hinzufügen"
+              onchange={addResponsible}
+            >
+              <option value="">Person hinzufügen …</option>
+              {#each responsibleOptions as p (p.id)}
+                <option value={p.id}>{displayName(p)}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
+      </div>
+      <p class="hint content">
+        Nur eingeladene Personen. In der Terminliste haben sie einen Ring ums Bild.
+      </p>
+
       <div class="content">
         <button
           type="button"
@@ -369,6 +416,17 @@
 </div>
 
 <style>
+  .ring {
+    display: flex;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--color-primary);
+  }
+
+  .add-responsible {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
   .categories {
     display: flex;
     flex-wrap: wrap;

@@ -8,7 +8,14 @@ import { createTestContext, TEST_DB_URL, type TestContext } from './helpers.js';
 const TODAY = todayIn('Europe/Zurich');
 
 interface Detail {
-  participants: { id: string; status: string; eventKader?: boolean; canSet?: boolean }[];
+  participants: {
+    id: string;
+    status: string;
+    eventKader?: boolean;
+    canSet?: boolean;
+    responsible?: boolean;
+  }[];
+  invite?: { responsible: string[] };
   kaderArea?: { notes: string | null };
   [key: string]: unknown;
 }
@@ -94,6 +101,35 @@ describe.skipIf(!TEST_DB_URL)('Termine, Zusatzfelder, Kader-Bemerkungen', () => 
     // Someone who joins later belongs to the invited group automatically
     const late = await t.createUser('neu@example.ch');
     expect((await detail(id, kaderCookie)).participants.map((p) => p.id)).toContain(late.id);
+  });
+
+  it('Verantwortliche werden gespeichert und in der Liste gezeigt', async () => {
+    const { sdt, gfr, kaderCookie } = await setup();
+    const id = await create(kaderCookie, { responsible: [sdt.id, gfr.id], exclude: [gfr.id] });
+    const d = await detail(id, kaderCookie);
+    expect(d.participants.filter((p) => p.responsible).map((p) => p.id)).toEqual([sdt.id]);
+    expect(d.invite?.responsible).toEqual([sdt.id]);
+    const list = (
+      (await t.get(`/api/events?from=${TODAY}&to=${addDays(TODAY, 30)}`, kaderCookie)).json() as {
+        events: { id: string; responsible: { id: string }[] }[];
+      }
+    ).events;
+    expect(list.find((e) => e.id === id)?.responsible.map((p) => p.id)).toEqual([sdt.id]);
+
+    // Editing without responsible removes them
+    await t.send(
+      'PUT',
+      `/api/events/${id}`,
+      {
+        categoryId: await category(),
+        title: 'X',
+        date: addDays(TODAY, 5),
+        inviteKader: true,
+        inviteMannschaft: true,
+      },
+      kaderCookie,
+    );
+    expect((await detail(id, kaderCookie)).participants.some((p) => p.responsible)).toBe(false);
   });
 
   it('An- und Abmelden bleibt beim Bearbeiten erhalten', async () => {

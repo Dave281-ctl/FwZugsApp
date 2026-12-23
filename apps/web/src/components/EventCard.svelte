@@ -25,6 +25,13 @@
   const away = $derived(event.myStatus === 'abgemeldet');
   const countdown = $derived(event.date ? formatCountdown(event.date, today) : '');
   const unofficial = $derived(!event.category.official);
+  /** Responsible persons first (with a ring), then the rest of the Kader. */
+  const faces = $derived([
+    ...event.responsible.map((p) => ({ ...p, ring: true })),
+    ...event.kader
+      .filter((k) => !event.responsible.some((r) => r.id === k.id))
+      .map((p) => ({ ...p, ring: false })),
+  ]);
   /** Left: «Kann nicht» (or take it back). Right: «Bin dabei», unofficial events only. */
   const leftStatus = $derived<Status>(away ? 'offen' : 'abgemeldet');
   const canRight = $derived(unofficial && event.myStatus !== 'dabei');
@@ -112,18 +119,18 @@
     <span class="row">
       <CategoryIcon category={event.category} size={26} />
       <span class="name" {@attach fitText({ min: 17, max: 26 })}>{event.title}</span>
+      {#if countdown}<span class="countdown">{countdown}</span>{/if}
     </span>
     <span class="row">
-      <span class="when">
-        <span class="date">{formatWhen(event, today)}</span>
-        {#if countdown}<span class="countdown">·&nbsp;{countdown}</span>{/if}
-      </span>
-      {#if show.avatars && event.kader.length > 0}
+      <span class="when">{formatWhen(event, today)}</span>
+      {#if show.avatars && faces.length > 0}
         <span class="avatars">
-          {#each event.kader.slice(0, 6) as p (p.id)}
-            <span class="av" class:off={p.away}><Avatar person={p} size={28} /></span>
+          {#each faces.slice(0, 6) as p (p.id)}
+            <span class="av" class:off={p.away} class:ring={p.ring}>
+              <Avatar person={p} size={28} />
+            </span>
           {/each}
-          {#if event.kader.length > 6}<span class="more">+{event.kader.length - 6}</span>{/if}
+          {#if faces.length > 6}<span class="more">+{faces.length - 6}</span>{/if}
         </span>
       {/if}
     </span>
@@ -240,27 +247,23 @@
     text-overflow: ellipsis;
   }
 
-  /* Takes no extra space: when it gets tight, the countdown shrinks first, then the date wraps */
   .when {
     flex: 1;
     min-width: 0;
-    display: flex;
-    align-items: baseline;
-    gap: 0.3em;
   }
 
-  .date {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
+  /* Small, at the end of the title line: the title gets a bit smaller, the card not higher */
   .countdown {
-    flex: 0 1000 auto;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: none;
+    align-self: flex-start;
+    margin-top: 4px;
+    font-size: 0.8rem;
     color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .event.away .countdown {
+    opacity: 0.5;
   }
 
   .avatars {
@@ -276,6 +279,17 @@
 
   .av + .av {
     margin-left: -6px;
+  }
+
+  /* Responsible: a ring in the app colour, outside the white separating edge */
+  .av.ring {
+    box-shadow: 0 0 0 2px var(--color-primary);
+    position: relative;
+    z-index: 1;
+  }
+
+  .av.ring + .av {
+    margin-left: -2px;
   }
 
   .av.off {

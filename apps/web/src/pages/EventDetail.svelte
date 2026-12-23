@@ -89,6 +89,7 @@
     load();
   });
 
+  const responsible = $derived(event?.participants.filter((p) => p.responsible) ?? []);
   const groups = $derived(
     [
       { title: 'Kader', people: event?.participants.filter((p) => p.group === 'kader') ?? [] },
@@ -232,6 +233,15 @@
           <span class="muted"><Icon name="chevron" size={20} /></span>
         </a>
       {/if}
+      {#if responsible.length > 0}
+        <div class="list-item">
+          <span class="leading"><Icon name="user" /></span>
+          <span class="grow">
+            <span>{responsible.map((p) => displayName(p)).join(', ')}</span>
+            <span class="sub">Verantwortlich</span>
+          </span>
+        </div>
+      {/if}
     </div>
 
     {#if event.canRespond}
@@ -346,13 +356,19 @@
         {#each g.people as p (p.id)}
           <div class="list-item person" class:away={p.status === 'abgemeldet'}>
             <a class="person-link" href="/personen/{p.id}">
-              <Avatar person={p} size={36} />
+              <span class="face" class:ring={p.responsible}><Avatar person={p} size={36} /></span>
               <span class="grow">
                 <span class="title">
                   {#if p.rankShort}<span class="muted">{p.rankShort}</span>{/if}
                   {displayName(p)}
                 </span>
-                {#if p.eventKader}<span class="sub">Termin-Kader</span>{/if}
+                {#if p.responsible || p.eventKader}
+                  <span class="sub">
+                    {[p.responsible && 'Verantwortlich', p.eventKader && 'Termin-Kader']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                {/if}
               </span>
             </a>
             <svelte:element
@@ -514,6 +530,15 @@
     justify-content: space-between;
     gap: 4px 16px;
     padding: 12px 16px;
+  }
+
+  .face {
+    display: flex;
+    border-radius: 50%;
+  }
+
+  .face.ring {
+    box-shadow: 0 0 0 2px var(--color-primary);
   }
 
   .person {
