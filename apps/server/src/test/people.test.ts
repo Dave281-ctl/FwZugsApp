@@ -41,7 +41,7 @@ describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
   }
 
   it('Geburtsdatum: nur selbst, Admin und Kader sehen es, das Kader in der Terminliste', async () => {
-    const { sdt, kaderCookie, sdtCookie } = await setup();
+    const { sdt, adminCookie, kaderCookie, sdtCookie } = await setup();
     const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(5, 10);
     const birthDate = `1995-${soon}`;
     const own = await t.send('PATCH', `/api/people/${sdt.id}`, { birthDate }, sdtCookie);
@@ -66,6 +66,15 @@ describe.skipIf(!TEST_DB_URL)('Personen, Einladungen, Rechte', () => {
     const list = async (cookie: string) => (await t.get('/api/events/mine', cookie)).json<List>();
     expect((await list(kaderCookie)).birthdays).toMatchObject([{ id: sdt.id }]);
     expect((await list(gfrCookie)).birthdays).toEqual([]);
+
+    // The admin decides how far ahead (default one year)
+    const ahead = (days: number, cookie: string) =>
+      t.send('PUT', '/api/admin/settings/birthdays', { days }, cookie);
+    expect((await ahead(2, kaderCookie)).statusCode).toBe(403);
+    expect((await ahead(2, adminCookie)).statusCode).toBe(200);
+    expect((await list(kaderCookie)).birthdays).toEqual([]);
+    await ahead(4, adminCookie);
+    expect((await list(kaderCookie)).birthdays).toMatchObject([{ id: sdt.id }]);
   });
 
   it('Einladung an einen bestehenden Kontakt ohne Mail: derselbe Eintrag wird zum Konto', async () => {

@@ -68,6 +68,11 @@ export const eventTimesSchema = z.object({
     .default([]),
 });
 
+/** How far ahead the event list shows birthdays (set by the admin). */
+export const birthdaysSchema = z.object({
+  days: z.number().int().min(1).max(366).default(365),
+});
+
 export const updatesSchema = z.object({ rule: updateRule.default('patch') });
 
 const SCHEMAS = {
@@ -79,6 +84,7 @@ const SCHEMAS = {
   backup: backupSchema,
   updates: updatesSchema,
   eventTimes: eventTimesSchema,
+  birthdays: birthdaysSchema,
 } as const;
 
 type Schemas = typeof SCHEMAS;

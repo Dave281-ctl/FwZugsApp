@@ -30,9 +30,7 @@ import { openTodosOf, todosOfEvent } from '../lib/todos.js';
 import { filesOfEvent, removeFiles } from '../lib/files.js';
 import type { Notifier } from '../lib/notifier.js';
 import { HttpError, optionalText, parse, requiredText } from '../lib/http.js';
-
-/** How far ahead the event list shows birthdays. */
-const BIRTHDAY_DAYS = 14;
+import { getSetting } from '../lib/settings.js';
 
 const idParam = z.object({ id: z.uuid() });
 const day = z.string().refine(isRealDate, 'kein gültiges Datum');
@@ -81,7 +79,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
 
   /** Birthdays of the next two weeks, for those who may see them (plan: Kader). */
   async function birthdays(today: string) {
-    const until = addDays(today, BIRTHDAY_DAYS - 1);
+    const { days } = await getSetting(db, 'birthdays');
+    const until = addDays(today, days - 1);
     const rows = await db
       .select()
       .from(users)

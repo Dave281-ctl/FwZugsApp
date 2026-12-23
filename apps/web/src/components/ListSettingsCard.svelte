@@ -27,7 +27,7 @@
   {#if can('people.birthdays')}
     <SwitchRow
       label="Geburtstage"
-      hint="Der nächsten zwei Wochen"
+      hint="Wie weit im Voraus, legt der Admin fest"
       bind:checked={list.birthdays}
       {onchange}
     />
