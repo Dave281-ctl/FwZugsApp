@@ -206,13 +206,17 @@ export interface EventItem {
   relevantFrom: string | null;
   relevantUntil: string | null;
   category: Category;
+  /** Only the creator and the invited see it. */
+  personal: boolean;
+  /** Personal events only: who invites. */
+  creator: PersonRef | null;
   urgency: 'wichtig' | 'dringend' | null;
   /** Only for the Kader, and only if the admin chose the planning status. */
   planning: { name: string; color: string } | null;
   /** null: not invited */
   myStatus: Status | null;
   canRespond: boolean;
-  /** Empty for those who may not see who of the Kader comes. */
+  /** Empty for those who may not see who of the Kader comes. Personal events: all the others. */
   kader: (PersonRef & { away: boolean })[];
   responsible: (PersonRef & { away: boolean })[];
 }
@@ -268,6 +272,7 @@ export interface TodoOptions {
     id: string;
     title: string;
     date: string | null;
+    personal: boolean;
     helpers: PersonRef[];
     /** Of the people above, those who see the event. */
     visibleTo: string[];

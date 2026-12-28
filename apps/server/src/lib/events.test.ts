@@ -25,6 +25,7 @@ const event = (e: Partial<EventRow>): EventRow => ({
   relevantUntil: null,
   inviteKader: true,
   inviteMannschaft: true,
+  personal: false,
   kaderNotes: null,
   planningStatusId: null,
   planningChangedBy: null,

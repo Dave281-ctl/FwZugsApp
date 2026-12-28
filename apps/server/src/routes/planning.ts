@@ -5,7 +5,7 @@ import { can, requireAdmin, requireUser } from '../auth/session.js';
 import type { Ctx } from '../context.js';
 import { events, planningStatuses } from '../db/schema.js';
 import { loadPlanningStatuses, planningMode, planningStatusDto } from '../lib/documents.js';
-import { requireEvent } from '../lib/events.js';
+import { managesKaderArea, requireEvent } from '../lib/events.js';
 import { HttpError, parse, requiredText } from '../lib/http.js';
 
 const idParam = z.object({ id: z.uuid() });
@@ -25,7 +25,7 @@ export function registerPlanningRoutes(app: FastifyInstance, ctx: Ctx) {
     const { id } = parse(idParam, req.params);
     const { statusId } = parse(z.object({ statusId: z.uuid() }), req.body);
     const e = await requireEvent(ctx, viewer, id);
-    if (!can(viewer, 'events.kaderArea') || (await planningMode(db)) !== 'status') {
+    if (!managesKaderArea(viewer, e) || (await planningMode(db)) !== 'status') {
       throw new HttpError(404, 'Nicht gefunden');
     }
     if (e.event.planningStatusId === statusId) return { ok: true };

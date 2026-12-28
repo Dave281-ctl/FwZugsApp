@@ -252,9 +252,10 @@ export const events = pgTable(
   'events',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    categoryId: uuid('category_id')
-      .notNull()
-      .references(() => eventCategories.id, { onDelete: 'restrict' }),
+    /** Only personal events have none. */
+    categoryId: uuid('category_id').references(() => eventCategories.id, { onDelete: 'restrict' }),
+    /** Plan 20.4: seen by the creator and the invited only, not even by the Kader or admins. */
+    personal: boolean('personal').notNull().default(false),
     title: text('title').notNull(),
     subtitle: text('subtitle'),
     location: text('location'),
@@ -283,6 +284,7 @@ export const events = pgTable(
   },
   (t) => [
     index('events_date_idx').on(t.date),
+    check('events_category', sql`${t.personal} = (${t.categoryId} is null)`),
     check(
       'events_date_or_relevant',
       sql`${t.date} is not null or (${t.relevantFrom} is not null and ${t.relevantUntil} is not null)`,

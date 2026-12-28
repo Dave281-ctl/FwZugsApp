@@ -76,7 +76,8 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 |---|:-:|:-:|:-:|
 | Eigene Termine sehen, sich an- und abmelden | ✔ | ✔ | ✔ |
 | Kalender mit allen sichtbaren Terminen | ✔ | ✔ | ✔ |
-| Termine erstellen/bearbeiten | – (Admin kann freigeben, siehe unten) | ✔ | ✔ |
+| Persönliche Termine erstellen, andere einladen (siehe 20.4) | ✔ | ✔ | ✔ |
+| Zugstermine erstellen/bearbeiten | – (Admin kann freigeben, siehe unten) | ✔ | ✔ |
 | Kader-Bereiche in Terminen sehen | – (ausser Termin-Kader) | ✔ | ✔ |
 | Eigene ToDos erstellen | ✔ | ✔ | ✔ |
 | Kader-ToDos sehen, erstellen und bearbeiten | – | ✔ | ✔ |
@@ -94,7 +95,8 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 
 **Wer welche Termine sieht:**
 
-- Das Kader sieht alle Termine.
+- Das Kader sieht alle Zugstermine.
+- **Persönliche Termine** sehen nur, wer sie erstellt hat, und die Eingeladenen. Weder das Kader noch Admins sehen sie sonst.
 - Die Mannschaft sieht Termine, zu denen sie selbst oder die ganze Mannschaft eingeladen ist, und selbst erstellte. Reine Kadertermine sind für sie unsichtbar, auch über einen direkten Link.
 
 ### 3.3 Kader-Bemerkungen (Datenschutz)
@@ -194,7 +196,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 ### 5.4 Kalender
 
 - Monatsansicht mit Punkten in den Kategoriefarben und darunter die Liste des gewählten Tages. Termine ohne Datum stehen in einem eigenen Abschnitt.
-- Ein «＋»-Knopf führt durch das Erstellen:
+- Ein «＋»-Knopf führt durch das Erstellen. Persönliche Termine brauchen nur Titel, Datum/Zeit, optional Ort und «Wer kommt mit?». Für Zugstermine:
   1. Kategorie
   2. Titel und Untertitel
   3. Datum, oder «noch kein Datum» mit relevant ab/bis

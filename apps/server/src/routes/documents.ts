@@ -6,7 +6,7 @@ import { can, requireUser, type AuthUser } from '../auth/session.js';
 import type { Ctx } from '../context.js';
 import { documentVersions, events, teamPdfs } from '../db/schema.js';
 import { documentDir, planningMode, removeDocuments, storeDocument } from '../lib/documents.js';
-import { canEditEvent, requireEvent, seesKaderArea } from '../lib/events.js';
+import { canEditEvent, managesKaderArea, requireEvent, seesKaderArea } from '../lib/events.js';
 import { contentDisposition, openFile } from '../lib/files.js';
 import { HttpError, parse } from '../lib/http.js';
 import { getSetting } from '../lib/settings.js';
@@ -101,7 +101,8 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
   async function requireEditor(viewer: AuthUser, id: string) {
     await requireModule();
     const e = await requireEvent(ctx, viewer, id);
-    if (!can(viewer, 'events.kaderArea') && !canEditEvent(viewer, e.event)) {
+    if (e.event.personal) throw notFound();
+    if (!managesKaderArea(viewer, e) && !canEditEvent(viewer, e.event)) {
       throw new HttpError(403, 'Du kannst diesen Termin nicht bearbeiten.');
     }
   }

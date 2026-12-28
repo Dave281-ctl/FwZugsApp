@@ -75,6 +75,8 @@
     load();
   });
 
+  /** A personal event without guests: nothing to answer, nobody else comes. */
+  const alone = $derived(event?.personal === true && event.participants.length <= 1);
   const responsible = $derived(event?.participants.filter((p) => p.responsible) ?? []);
   async function respond(status: Status) {
     if (!event) return;
@@ -122,13 +124,11 @@
   }
 
   async function remove() {
-    if (
-      !event ||
-      !confirm(
-        `Termin «${event.title}» für alle löschen? Offene ToDos bleiben ohne Termin erhalten.`,
-      )
-    )
-      return;
+    if (!event) return;
+    const question = event.personal
+      ? `Termin «${event.title}» löschen?`
+      : `Termin «${event.title}» für alle löschen?`;
+    if (!confirm(`${question} Offene ToDos bleiben ohne Termin erhalten.`)) return;
     try {
       await api.del(`/api/events/${id}`);
       showToast('Termin gelöscht');
@@ -198,6 +198,21 @@
           <span class="muted"><Icon name="chevron" size={20} /></span>
         </a>
       {/if}
+      {#if event.personal}
+        <div class="list-item">
+          <span class="leading"><Icon name="lock" /></span>
+          <span class="grow">
+            <span>
+              {event.creator?.id === app.me?.id
+                ? 'Dein persönlicher Termin'
+                : `Einladung von ${event.creator ? displayName(event.creator) : 'jemandem aus dem Zug'}`}
+            </span>
+            <span class="sub wrap">
+              Sichtbar für: {event.participants.length > 1 ? 'nur die Eingeladenen' : 'nur dich'}
+            </span>
+          </span>
+        </div>
+      {/if}
       {#if responsible.length > 0}
         <div class="list-item">
           <span class="leading"><Icon name="user" /></span>
@@ -209,7 +224,7 @@
       {/if}
     </div>
 
-    {#if event.canRespond}
+    {#if event.canRespond && !alone}
       <div class="answer">
         <button
           class={['btn btn-outline', { yes: event.myStatus === 'dabei' }]}
@@ -260,12 +275,12 @@
         eventId={id}
         todos={event.todos}
         target={todo}
-        adds={can('todos.manage') ? 'kader' : 'privat'}
+        adds={can('todos.manage') && !event.personal ? 'kader' : 'privat'}
         onchange={load}
       />
     {/if}
 
-    {#if event.participants.length > 0}
+    {#if event.participants.length > 0 && !alone}
       <div class="card below">
         <a class="list-item" href="/termine/{id}/praesenz">
           <span class="leading"><Icon name={event.attendance ? 'checklist' : 'people'} /></span>

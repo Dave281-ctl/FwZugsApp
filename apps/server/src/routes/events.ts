@@ -11,6 +11,7 @@ import {
   isOver,
   isVisible,
   loadEvents,
+  managesKaderArea,
   participantOf,
   personRef,
   requireEvent,
@@ -74,7 +75,42 @@ const eventBody = z
     }
   });
 
-type EventBody = z.infer<typeof eventBody>;
+/** Personal events (plan 20.4): short, and always with a date. */
+const personalBody = z
+  .object({
+    title: requiredText(120),
+    location: optionalText(200).default(null),
+    date: day,
+    startTime: clock.nullable().default(null),
+    endTime: clock.nullable().default(null),
+    inviteMannschaft: z.boolean().default(false),
+    include: idList,
+    exclude: idList,
+  })
+  .superRefine((e, c) => {
+    if (e.endTime && !e.startTime) {
+      c.addIssue({ code: 'custom', path: ['startTime'], message: 'fehlt' });
+    }
+  });
+
+type EventBody = Omit<z.infer<typeof eventBody>, 'categoryId'> & { categoryId: string | null };
+
+/** The creator always takes part, whoever else is invited. */
+function fromPersonal(viewer: AuthUser, body: z.infer<typeof personalBody>): EventBody {
+  return {
+    ...body,
+    categoryId: null,
+    subtitle: null,
+    endDate: null,
+    relevantFrom: null,
+    relevantUntil: null,
+    inviteKader: false,
+    include: [...new Set([...body.include, viewer.id])],
+    exclude: body.exclude.filter((id) => id !== viewer.id),
+    eventKader: [],
+    responsible: [],
+  };
+}
 
 export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: Notifier) {
   const { db, config } = ctx;
@@ -175,23 +211,23 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
     const e = await requireEvent(ctx, viewer, id);
     const kaderArea = seesKaderArea(viewer, e);
     const canEdit = canEditEvent(viewer, e.event);
-    const manages = can(viewer, 'events.kaderArea');
+    const manages = managesKaderArea(viewer, e);
     const kaderPeople = seesKaderPeople(viewer, e);
     const people = e.participants.filter((p) => kaderPeople || p.user.group === 'mannschaft');
     return {
       ...eventDto(viewer, e, today()),
       canEdit,
       teamPdf: await teamPdfOf(ctx, id),
-      canEditTeamPdf: canEdit || manages,
+      canEditTeamPdf: !e.event.personal && (canEdit || manages),
       todos: await todosOfEvent(ctx, viewer, id),
       attendance: await hasAttendance(ctx, viewer, e),
-      visitors: await countVisitors(ctx, id),
+      visitors: e.event.personal ? null : await countVisitors(ctx, id),
       participants: people.map((p) => ({
         ...personRef(p),
         group: p.user.group,
         status: p.status,
         responsible: kaderPeople && p.responsible,
-        canSet: !isOver(e.event, today()) && mayRespondFor(viewer, p.user),
+        canSet: !isOver(e.event, today()) && !e.event.personal && mayRespondFor(viewer, p.user),
         ...(kaderArea || canEdit ? { eventKader: p.eventKader } : {}),
       })),
       // The Mannschaft gets no hint that there is a Kader area
@@ -225,34 +261,56 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
 
   app.post('/api/events', async (req) => {
     const viewer = requirePermission(req, 'events.create');
-    const body = parse(eventBody, req.body);
+    return create(viewer, parse(eventBody, req.body));
+  });
+
+  /** A basic right: everybody may create personal events and invite others. */
+  app.post('/api/events/personal', async (req) => {
+    const viewer = requireUser(req);
+    return create(viewer, fromPersonal(viewer, parse(personalBody, req.body)));
+  });
+
+  async function create(viewer: AuthUser, body: EventBody) {
     await checkReferences(body);
+    const personal = body.categoryId === null;
     const id = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(events)
         .values({
           ...columns(body),
           createdBy: viewer.id,
-          planningStatusId: await firstPlanningStatus(tx),
+          personal,
+          planningStatusId: personal ? null : await firstPlanningStatus(tx),
         })
         .returning({ id: events.id });
       if (!row) throw new Error('Termin nicht gespeichert');
       const people = participantRows(row.id, body);
-      if (people.length > 0) await tx.insert(eventParticipants).values(people);
+      if (people.length > 0) {
+        await tx.insert(eventParticipants).values(
+          // Whoever plans something for themselves comes
+          people.map((p) => ({
+            ...p,
+            status: personal && p.userId === viewer.id ? ('dabei' as const) : ('offen' as const),
+          })),
+        );
+      }
       return row.id;
     });
     await notifier.eventSaved(viewer.id, id, null);
     return { id };
-  });
+  }
 
   app.put('/api/events/:id', async (req) => {
-    const viewer = requirePermission(req, 'events.create');
+    const viewer = requireUser(req);
     const { id } = parse(idParam, req.params);
     const e = await requireEvent(ctx, viewer, id);
     if (!canEditEvent(viewer, e.event)) {
       throw new HttpError(403, 'Du kannst nur deine eigenen Termine bearbeiten.');
     }
-    const body = parse(eventBody, req.body);
+    // It stays what it is: a personal event never turns into one of the Zug, nor the other way
+    const body = e.event.personal
+      ? fromPersonal(viewer, parse(personalBody, req.body))
+      : parse(eventBody, req.body);
     await checkReferences(body);
     await db.transaction(async (tx) => {
       await tx
@@ -283,7 +341,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
   });
 
   app.delete('/api/events/:id', async (req) => {
-    const viewer = requirePermission(req, 'events.create');
+    const viewer = requireUser(req);
     const { id } = parse(idParam, req.params);
     const e = await requireEvent(ctx, viewer, id);
     if (!canEditEvent(viewer, e.event)) {
@@ -299,7 +357,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
     await removeDocuments(config, documents);
     await audit(ctx, req, {
       action: 'event.delete',
-      data: { title: e.event.title, date: e.event.date },
+      // Admins read this log
+      data: e.event.personal ? { personal: true } : { title: e.event.title, date: e.event.date },
     });
     return { ok: true };
   });
@@ -343,7 +402,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
     const e = await requireEvent(ctx, viewer, id);
     const p = participantOf(e, userId);
     if (!p) throw new HttpError(404, 'Diese Person ist zu diesem Termin nicht eingeladen.');
-    if (!mayRespondFor(viewer, p.user)) {
+    if (e.event.personal || !mayRespondFor(viewer, p.user)) {
       throw new HttpError(403, 'Die Teilnahme dieser Person kannst du nicht setzen.');
     }
     if (isOver(e.event, today())) throw new HttpError(400, 'Dieser Termin ist schon vorbei.');
@@ -365,19 +424,21 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
   app.put('/api/events/:id/kader-notes', async (req) => {
     const viewer = requireUser(req);
     const { id } = parse(idParam, req.params);
-    await requireEvent(ctx, viewer, id);
-    if (!can(viewer, 'events.kaderArea')) throw new HttpError(404, 'Nicht gefunden');
+    const e = await requireEvent(ctx, viewer, id);
+    if (!managesKaderArea(viewer, e)) throw new HttpError(404, 'Nicht gefunden');
     const { text } = parse(z.object({ text: optionalText(10_000) }), req.body);
     await db.update(events).set({ kaderNotes: text }).where(eq(events.id, id));
     return { ok: true };
   });
 
   async function checkReferences(body: EventBody) {
-    const [category] = await db
-      .select({ id: eventCategories.id })
-      .from(eventCategories)
-      .where(eq(eventCategories.id, body.categoryId));
-    if (!category) throw new HttpError(400, 'Unbekannte Kategorie');
+    if (body.categoryId) {
+      const [category] = await db
+        .select({ id: eventCategories.id })
+        .from(eventCategories)
+        .where(eq(eventCategories.id, body.categoryId));
+      if (!category) throw new HttpError(400, 'Unbekannte Kategorie');
+    }
     const known = new Set((await db.select({ id: users.id }).from(users)).map((u) => u.id));
     const ids = [...body.include, ...body.exclude, ...body.eventKader, ...body.responsible];
     if (ids.some((id) => !known.has(id))) {

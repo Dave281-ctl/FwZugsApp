@@ -127,6 +127,13 @@
       "when": 1798440216839,
       "tag": "0017_todos_frei",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798440512486,
+      "tag": "0018_persoenliche_termine",
+      "breakpoints": true
     }
   ]
 }

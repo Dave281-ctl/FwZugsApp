@@ -23,6 +23,9 @@ export const groupsOf = (event: EventDetail) =>
 
 /** One line, e.g. «Total 13 · Kader 4 · Mannschaft 9». */
 export function summary(event: EventDetail): string {
+  if (event.personal) {
+    return `${coming(event, event.participants)} von ${event.participants.length} dabei`;
+  }
   const parts = groupsOf(event).map((g) => ({ title: g.title, n: coming(event, g.people) }));
   if (event.visitors) parts.push({ title: 'Gäste', n: event.visitors });
   const total = parts.reduce((sum, p) => sum + p.n, 0);

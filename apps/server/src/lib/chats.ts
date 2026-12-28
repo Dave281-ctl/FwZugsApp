@@ -38,7 +38,8 @@ export async function requireChatModule(ctx: Ctx) {
  * Kader threads: whoever sees the Kader chat, plus the Termin-Kader of the event (plan 3.1).
  */
 export function seesThread(viewer: Viewer, parentType: 'zug' | 'kader', e: LoadedEvent): boolean {
-  if (!isVisible(viewer, e)) return false;
+  // Threads belong to the Zug or Kader chat, personal events do not
+  if (e.event.personal || !isVisible(viewer, e)) return false;
   if (parentType === 'zug') return true;
   return can(viewer, 'chat.kader') || (participantOf(e, viewer.id)?.eventKader ?? false);
 }

@@ -65,8 +65,9 @@
     const list = options?.events ?? [];
     const current = todo?.event;
     return current && !list.some((e) => e.id === current.id)
-      ? [{ ...current, helpers: todo.helpers, visibleTo: [] }, ...list]
-      : list;
+      ? [{ ...current, personal: false, helpers: todo.helpers, visibleTo: [] }, ...list]
+      : // Only private ToDos fit to a personal event
+        list.filter((e) => form.visibility === 'privat' || !e.personal);
   });
   const assignee = $derived(people.find((p) => p.id === form.assigneeId) ?? null);
   const helpers = $derived(
@@ -82,6 +83,7 @@
   function choose(visibility: TodoVisibility) {
     form.visibility = visibility;
     if (visibility === 'privat' && !form.assigneeId) form.assigneeId = me.id;
+    if (visibility === 'kader' && event?.personal) form.eventId = '';
   }
 
   async function save(e: Event) {
