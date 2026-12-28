@@ -25,7 +25,7 @@
 
 <div class={['todo', { done }]}>
   <CheckButton checked={done} label={`«${todo.text}» erledigt`} onclick={toggle} />
-  <a class="grow" href="/termine/{todo.eventId}/todo/{todo.id}">
+  <a class="grow" href="/todos/{todo.id}">
     <span class="text">{todo.text}</span>
     <span class="sub">
       <span class={{ late }}>
@@ -35,7 +35,7 @@
             ? 'heute'
             : `bis ${formatDay(todo.dueDate, today)}`}
       </span>
-      · {todo.eventTitle}
+      {todo.eventTitle ? `· ${todo.eventTitle}` : ''}
     </span>
   </a>
 </div>

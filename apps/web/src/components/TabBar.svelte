@@ -9,6 +9,12 @@
     [
       { href: '/termine', label: 'Termine', icon: 'list' as IconName, show: true },
       { href: '/kalender', label: 'Kalender', icon: 'calendar' as IconName, show: true },
+      {
+        href: '/todos',
+        label: 'ToDos',
+        icon: 'checklist' as IconName,
+        show: app.config?.modules.todos,
+      },
       { href: '/chats', label: 'Chats', icon: 'chat' as IconName, show: app.config?.modules.chat },
       { href: '/personen', label: 'Personen', icon: 'people' as IconName, show: true },
       { href: '/ich', label: 'Ich', icon: 'user' as IconName, show: true },

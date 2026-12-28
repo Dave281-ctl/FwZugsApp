@@ -243,13 +243,35 @@ export interface PlanningInfo {
   changedBy: PersonRef | null;
 }
 
+/** privat: creator and assignee. kader: also the whole Kader and the Termin-Kader. */
+export type TodoVisibility = 'privat' | 'kader';
+
 export interface Todo {
   id: string;
   text: string;
   assignee: PersonRef | null;
+  creator: PersonRef | null;
   dueDate: string | null;
   done: boolean;
+  visibility: TodoVisibility;
+  event: { id: string; title: string; date: string | null } | null;
+  /** Termin-Kader who see it as well; only the Kader learns this. */
+  helpers: PersonRef[];
+  canEdit: boolean;
   canCheck: boolean;
+}
+
+/** What the form offers: persons this person may choose, and events. */
+export interface TodoOptions {
+  people: PersonRef[];
+  events: {
+    id: string;
+    title: string;
+    date: string | null;
+    helpers: PersonRef[];
+    /** Of the people above, those who see the event. */
+    visibleTo: string[];
+  }[];
 }
 
 /** Own ToDo with a due date, for the event list. */
@@ -257,8 +279,8 @@ export interface MyTodo {
   id: string;
   text: string;
   dueDate: string;
-  eventId: string;
-  eventTitle: string;
+  eventId: string | null;
+  eventTitle: string | null;
 }
 
 export type Round = 'start' | 'end';
@@ -270,8 +292,8 @@ export interface AttendanceList {
 }
 
 export interface EventDetail extends EventItem {
-  /** null: switched off. The Mannschaft only gets its own ones. */
-  todos: { canManage: boolean; list: Todo[] } | null;
+  /** null: switched off. Only those this person sees. */
+  todos: Todo[] | null;
   /** This person keeps the attendance list. */
   attendance: boolean;
   /** Guests on the attendance list; null: there is none. */

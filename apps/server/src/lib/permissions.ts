@@ -5,12 +5,13 @@ import { groupPermissions, userPermissions, type Group } from '../db/schema.js';
 /**
  * Plan 3.2: permissions the admin can assign per group and per person.
  * Admins always have all of them. Basic rights (own events, calendar,
- * own ToDos) are not listed: every logged-in person has them.
+ * creating own ToDos) are not listed: every logged-in person has them.
  */
 export const PERMISSIONS = {
   'events.create': 'Termine erstellen und bearbeiten',
   'events.kaderArea': 'Kader-Bereiche in Terminen sehen',
-  'todos.manage': 'ToDos erstellen und zuweisen',
+  'todos.manage': 'Kader-ToDos sehen, erstellen und bearbeiten',
+  'todos.assign': 'ToDos anderen Personen zuweisen',
   'attendance.manage': 'Präsenzliste führen',
   'events.respondFor': 'Teilnahme der Mannschaft setzen (dabei / abgemeldet)',
   'chat.kader': 'Kader-Chat',

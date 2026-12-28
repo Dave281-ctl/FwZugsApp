@@ -254,7 +254,7 @@ export class Notifier {
           userId,
           type: 'todo' as const,
           channel,
-          groupKey: `todo:${todo.eventId}`,
+          groupKey: `todo:${todo.eventId ?? 'frei'}`,
           eventId: todo.eventId,
           data: { todo: todo.id },
           dueAt: new Date(now.getTime() + EVENT_DELAY),
@@ -515,9 +515,11 @@ export class Notifier {
     const more = open.length > 1;
     return {
       title: more ? `${open.length} neue ToDos` : `Neues ToDo: ${first.todo.text}`,
-      body: due && !more ? `bis ${dayText(due)} · ${first.event.title}` : first.event.title,
-      url: more ? `/termine/${first.event.id}` : `/termine/${first.event.id}/todo/${first.todo.id}`,
-      back: '/termine',
+      body: [due && !more ? `bis ${dayText(due)}` : '', first.event?.title ?? '']
+        .filter(Boolean)
+        .join(' · '),
+      url: more ? '/todos' : `/todos/${first.todo.id}`,
+      back: '/todos',
     };
   }
 

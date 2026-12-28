@@ -21,8 +21,7 @@
       text: string;
       done: boolean;
       dueDate: string | null;
-      eventId: string;
-      eventTitle: string;
+      eventTitle: string | null;
     }[];
     documents: {
       eventId: string;
@@ -157,7 +156,7 @@
       <h2 class="section-title">ToDos</h2>
       <div class="card">
         {#each result.todos as d (d.id)}
-          <a class="list-item" href="/termine/{d.eventId}">
+          <a class="list-item" href="/todos/{d.id}">
             <span class="leading"><Icon name={d.done ? 'check' : 'checklist'} /></span>
             <span class="grow">
               <span class="found">{d.text}</span>

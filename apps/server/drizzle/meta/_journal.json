@@ -120,6 +120,13 @@
       "when": 1798058915730,
       "tag": "0016_verantwortliche",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798440216839,
+      "tag": "0017_todos_frei",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { can, requirePermission, requireUser, type AuthUser } from '../auth/session.js';
 import { audit, type Ctx } from '../context.js';
-import { eventCategories, eventParticipants, events, users } from '../db/schema.js';
+import { eventCategories, eventParticipants, events, todos, users } from '../db/schema.js';
 import { addDays, isRealDate, nextBirthday, todayIn } from '../lib/dates.js';
 import {
   canEditEvent,
@@ -137,8 +137,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
                       id: todo.id,
                       text: todo.text,
                       dueDate: todo.dueDate,
-                      eventId: event.id,
-                      eventTitle: event.title,
+                      eventId: event?.id ?? null,
+                      eventTitle: event?.title ?? null,
                     },
                   ]
                 : [],
@@ -183,7 +183,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
       canEdit,
       teamPdf: await teamPdfOf(ctx, id),
       canEditTeamPdf: canEdit || manages,
-      todos: await todosOfEvent(ctx, viewer, e),
+      todos: await todosOfEvent(ctx, viewer, id),
       attendance: await hasAttendance(ctx, viewer, e),
       visitors: await countVisitors(ctx, id),
       participants: people.map((p) => ({
@@ -291,6 +291,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
     }
     const files = await filesOfEvent(db, id);
     const documents = await documentFilesOf(db, id);
+    // Open ToDos stay without the event (plan 20.3)
+    await db.delete(todos).where(and(eq(todos.eventId, id), isNotNull(todos.doneAt)));
     await db.delete(events).where(eq(events.id, id));
     await notifier.eventDeleted(viewer.id, e);
     await removeFiles(config, files);

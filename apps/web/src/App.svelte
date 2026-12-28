@@ -49,6 +49,7 @@
   import Privacy from './pages/Privacy.svelte';
   import Push from './pages/admin/Push.svelte';
   import Ranks from './pages/admin/Ranks.svelte';
+  import Todos from './pages/Todos.svelte';
   import System from './pages/admin/System.svelte';
 
   let fatal = $state('');
@@ -65,6 +66,7 @@
     .finally(() => (app.ready = true));
 
   const invite = $derived(match<'token'>('/einladung/:token'));
+  const todosOn = $derived(app.config?.modules.todos ?? false);
   const chatOn = $derived(app.config?.modules.chat ?? false);
   const inside = $derived(Boolean(app.me?.profileComplete && chatOn));
 
@@ -117,6 +119,7 @@
   {const eventEdit = $derived(match<'id'>('/termine/:id/bearbeiten'))}
   {const event = $derived(match<'id'>('/termine/:id'))}
   {const eventTodo = $derived(match<'id' | 'todo'>('/termine/:id/todo/:todo'))}
+  {const todoPage = $derived(todosOn ? match<'id'>('/todos/:id') : null)}
   {const attendance = $derived(match<'id'>('/termine/:id/praesenz'))}
   {const eventMedia = $derived(match<'id'>('/termine/:id/medien'))}
   {const chat = $derived(chatOn ? match<'id'>('/chats/:id') : null)}
@@ -137,6 +140,10 @@
       <EventDetail id={event.id} />
     {:else if eventTodo}
       <EventDetail id={eventTodo.id} todo={eventTodo.todo} />
+    {:else if route.path === '/todos' && todosOn}
+      <Todos />
+    {:else if todoPage}
+      <Todos target={todoPage.id} />
     {:else if attendance}
       <Attendance id={attendance.id} />
     {:else if route.path === '/kalender'}

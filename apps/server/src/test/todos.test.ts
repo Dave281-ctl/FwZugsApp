@@ -15,7 +15,7 @@ interface Todo {
   canCheck: boolean;
 }
 interface Detail {
-  todos: { canManage: boolean; list: Todo[] } | null;
+  todos: Todo[] | null;
   attendance: boolean;
   visitors: number | null;
 }
@@ -65,8 +65,12 @@ describe.skipIf(!TEST_DB_URL)('ToDos und Präsenzliste', () => {
     expect(res.statusCode).toBe(200);
     return res.json<{ id: string }>().id;
   }
-  async function todo(eventId: string, body: object, status = 200) {
-    const res = await t.post(`/api/events/${eventId}/todos`, body, s.kader.cookie);
+  async function todo(eventId: string | null, body: object, status = 200) {
+    const res = await t.post(
+      '/api/todos',
+      { eventId, visibility: 'kader', ...body },
+      s.kader.cookie,
+    );
     expect(res.statusCode).toBe(status);
     return res.json<{ id: string }>().id;
   }
@@ -83,35 +87,33 @@ describe.skipIf(!TEST_DB_URL)('ToDos und Präsenzliste', () => {
     const own = await todo(id, { text: 'Schläuche', assigneeId: s.sdt.id });
     const other = await todo(id, { text: 'Funk' });
 
-    expect((await detail(id, s.kader.cookie)).todos).toMatchObject({
-      canManage: true,
-      list: [{ text: 'Schläuche' }, { text: 'Funk', assignee: null }],
-    });
-    expect((await detail(id, s.sdt.cookie)).todos).toMatchObject({
-      canManage: false,
-      list: [{ text: 'Schläuche', canCheck: true }],
-    });
-    expect((await detail(id, s.gfr.cookie)).todos?.list).toEqual([]);
+    expect((await detail(id, s.kader.cookie)).todos).toMatchObject([
+      { text: 'Schläuche', canEdit: true },
+      { text: 'Funk', assignee: null },
+    ]);
+    expect((await detail(id, s.sdt.cookie)).todos).toMatchObject([
+      { text: 'Schläuche', canCheck: true, canEdit: false },
+    ]);
+    expect((await detail(id, s.gfr.cookie)).todos).toEqual([]);
 
     const done = (todoId: string, cookie: string) =>
       status(t.send('PUT', `/api/todos/${todoId}/done`, { done: true }, cookie));
     expect(await done(own, s.gfr.cookie)).toBe(404);
     expect(await done(other, s.sdt.cookie)).toBe(404);
     expect(await done(own, s.sdt.cookie)).toBe(200);
-    expect((await detail(id, s.kader.cookie)).todos?.list[0]?.done).toBe(true);
+    expect((await detail(id, s.kader.cookie)).todos?.[0]?.done).toBe(true);
 
     const body = { text: 'x' };
-    expect(await status(t.post(`/api/events/${id}/todos`, body, s.sdt.cookie))).toBe(403);
     expect(await status(t.send('PUT', `/api/todos/${own}`, body, s.sdt.cookie))).toBe(403);
     expect(await status(t.send('DELETE', `/api/todos/${own}`, {}, s.sdt.cookie))).toBe(403);
     expect(await status(t.send('DELETE', `/api/todos/${own}`, {}, s.kader.cookie))).toBe(200);
-    expect((await detail(id, s.kader.cookie)).todos?.list).toHaveLength(1);
+    expect((await detail(id, s.kader.cookie)).todos).toHaveLength(1);
   });
 
   it('Termin-Kader sieht alle ToDos, hakt aber nur die eigenen ab', async () => {
     const id = await event({ eventKader: [s.sdt.id] });
     const other = await todo(id, { text: 'Funk' });
-    expect((await detail(id, s.sdt.cookie)).todos?.list).toMatchObject([
+    expect((await detail(id, s.sdt.cookie)).todos).toMatchObject([
       { text: 'Funk', canCheck: false },
     ]);
     expect(
@@ -122,10 +124,15 @@ describe.skipIf(!TEST_DB_URL)('ToDos und Präsenzliste', () => {
   it('verrät keine unsichtbaren Termine', async () => {
     const id = await event({ inviteMannschaft: false });
     await todo(id, { text: 'geheim', assigneeId: s.sdt.id }, 400);
-    const people = (await t.get(`/api/events/${id}/assignable`, s.kader.cookie)).json<
-      { id: string }[]
-    >();
-    expect(people.map((p) => p.id).sort()).toEqual([s.admin.id, s.kader.id].sort());
+    const options = async (cookie: string) =>
+      (await t.get('/api/todos/options', cookie)).json<{
+        people: { id: string }[];
+        events: { id: string; visibleTo: string[] }[];
+      }>();
+    expect((await options(s.kader.cookie)).events[0]?.visibleTo.sort()).toEqual(
+      [s.admin.id, s.kader.id].sort(),
+    );
+    expect(await options(s.sdt.cookie)).toMatchObject({ people: [{ id: s.sdt.id }], events: [] });
 
     // Assigned while the Mannschaft was invited, then the event became Kader only
     const open = await event();
@@ -197,7 +204,7 @@ describe.skipIf(!TEST_DB_URL)('ToDos und Präsenzliste', () => {
 
     // Changing the text tells nobody, done in the meantime neither
     t.mails.length = 0;
-    const body = { text: 'Funk prüfen', assigneeId: s.sdt.id };
+    const body = { text: 'Funk prüfen', assigneeId: s.sdt.id, eventId: id, visibility: 'kader' };
     await t.send('PUT', `/api/todos/${first}`, body, s.kader.cookie);
     const quick = await todo(id, { text: 'schnell', assigneeId: s.sdt.id });
     await t.send('PUT', `/api/todos/${quick}/done`, { done: true }, s.sdt.cookie);
@@ -215,6 +222,103 @@ describe.skipIf(!TEST_DB_URL)('ToDos und Präsenzliste', () => {
     t.mails.length = 0;
     await later(1000);
     expect(t.mails.at(-1)?.text).toContain('3 ToDos');
+  });
+
+  type Seen = {
+    id: string;
+    text: string;
+    visibility: string;
+    assignee: { id: string } | null;
+    event: { id: string } | null;
+    helpers: { id: string }[];
+  };
+  const overview = async (cookie: string) => (await t.get('/api/todos', cookie)).json<Seen[]>();
+  const texts = async (cookie: string) => (await overview(cookie)).map((x) => x.text).sort();
+
+  it('ohne Termin: Privates sehen nur Ersteller und zugewiesene Person, auch kein Admin', async () => {
+    await todo(null, { text: 'privat', visibility: 'privat' });
+    const forSdt = await todo(null, {
+      text: 'für Sdt',
+      visibility: 'privat',
+      assigneeId: s.sdt.id,
+      dueDate: TODAY,
+    });
+    await todo(null, { text: 'gemeinsam' });
+
+    expect(await texts(s.kader.cookie)).toEqual(['für Sdt', 'gemeinsam', 'privat']);
+    expect(await texts(s.admin.cookie)).toEqual(['gemeinsam']);
+    expect(await texts(s.sdt.cookie)).toEqual(['für Sdt']);
+    expect(await texts(s.gfr.cookie)).toEqual([]);
+    // Without a person it belongs to whoever wrote it
+    expect((await overview(s.kader.cookie)).find((x) => x.text === 'privat')?.assignee?.id).toBe(
+      s.kader.id,
+    );
+
+    for (const cookie of [s.admin.cookie, s.gfr.cookie]) {
+      expect((await t.get('/api/search?q=für', cookie)).body).not.toContain('für Sdt');
+      const url = `/api/todos/${forSdt}`;
+      expect(await status(t.send('PUT', `${url}/done`, { done: true }, cookie))).toBe(404);
+      expect(await status(t.send('PUT', url, { text: 'x' }, cookie))).toBe(404);
+      expect(await status(t.send('DELETE', url, {}, cookie))).toBe(404);
+    }
+    expect((await mine(s.sdt.cookie)).map((x) => x.text)).toEqual(['für Sdt']);
+    expect(await status(t.send('PUT', `/api/todos/${forSdt}`, { text: 'x' }, s.sdt.cookie))).toBe(
+      403,
+    );
+    expect(
+      await status(t.send('PUT', `/api/todos/${forSdt}/done`, { done: true }, s.sdt.cookie)),
+    ).toBe(200);
+  });
+
+  it('Mannschaft: eigene ToDos immer, anderen zuweisen nur mit dem Recht', async () => {
+    const add = (body: object) =>
+      status(t.post('/api/todos', { text: 'x', ...body }, s.sdt.cookie));
+    expect(await add({ text: 'Stiefel' })).toBe(200);
+    expect(await add({ assigneeId: s.gfr.id })).toBe(403);
+    expect(await add({ visibility: 'kader' })).toBe(403);
+    expect(await texts(s.kader.cookie)).toEqual([]);
+
+    await t.send(
+      'PUT',
+      `/api/admin/users/${s.sdt.id}/permissions`,
+      { permissions: ['todos.assign'] },
+      s.admin.cookie,
+    );
+    expect(await add({ text: 'Helm', assigneeId: s.gfr.id })).toBe(200);
+    expect(await texts(s.gfr.cookie)).toEqual(['Helm']);
+  });
+
+  it('Verknüpfen: Sichtbarkeit ändert nur der Ersteller, der Termin muss passen', async () => {
+    const id = await todo(null, { text: 'Funk', visibility: 'privat', assigneeId: s.sdt.id });
+    const open = await event({ eventKader: [s.gfr.id] });
+    const hidden = await event({ inviteMannschaft: false });
+    const put = (body: object, cookie = s.kader.cookie) =>
+      status(
+        t.send('PUT', `/api/todos/${id}`, { text: 'Funk', assigneeId: s.sdt.id, ...body }, cookie),
+      );
+    expect(await put({ eventId: hidden })).toBe(400);
+    expect(await put({ eventId: open })).toBe(200);
+    // Linking alone shows it to nobody else
+    expect(await texts(s.gfr.cookie)).toEqual([]);
+    expect(await texts(s.admin.cookie)).toEqual([]);
+
+    expect(await put({ eventId: open, visibility: 'kader' })).toBe(200);
+    expect(await texts(s.gfr.cookie)).toEqual(['Funk']);
+    expect((await overview(s.kader.cookie))[0]?.helpers).toMatchObject([{ id: s.gfr.id }]);
+    // The Mannschaft does not learn who belongs to the Termin-Kader
+    expect((await overview(s.sdt.cookie))[0]?.helpers).toEqual([]);
+    expect(await put({ eventId: open, visibility: 'privat' }, s.admin.cookie)).toBe(403);
+    expect(await put({ visibility: 'kader' })).toBe(200);
+    expect(await texts(s.gfr.cookie)).toEqual([]);
+  });
+
+  it('Termin gelöscht: offene ToDos bleiben, erledigte gehen mit', async () => {
+    const id = await event();
+    await todo(id, { text: 'offen' });
+    const done = await todo(id, { text: 'erledigt' });
+    await t.send('PUT', `/api/todos/${done}/done`, { done: true }, s.kader.cookie);
+    await t.send('DELETE', `/api/events/${id}`, {}, s.kader.cookie);
+    expect(await overview(s.kader.cookie)).toMatchObject([{ text: 'offen', event: null }]);
   });
 
   const list = async (id: string, cookie = s.kader.cookie) =>
