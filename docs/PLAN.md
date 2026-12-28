@@ -637,9 +637,9 @@ FwZugsApp/
 3. **Lizenz:** MIT.
 4. **Dienstgrad durch Kader:** Das Kader darf den Dienstgrad von Personen der Mannschaft ändern. Die Gruppe folgt automatisch dem neuen Dienstgrad, eine Beförderung zum Kader ist so bewusst möglich (siehe 10.1).
 
-## 20. Übersichtlichkeit (Ziel für v0.1.0)
+## 20. Übersichtlichkeit (seit v0.1.0)
 
-Die App beantwortet beim Öffnen drei Fragen: Was steht als Nächstes an? Was muss ich tun? Was ist neu? Dieses Kapitel beschreibt das Ziel. Jeder Schritt passt bei der Umsetzung auch die betroffenen Kapitel oben an; bis dahin gilt bei Widersprüchen dieses Kapitel.
+Die App beantwortet beim Öffnen drei Fragen: Was steht als Nächstes an? Was muss ich tun? Was ist neu? Umgesetzt mit v0.1.0.
 
 ### 20.1 Kader-Teilnahme und Planungsfarbe (Schritt 1)
 
