@@ -212,7 +212,7 @@ export interface EventItem {
   creator: PersonRef | null;
   urgency: 'wichtig' | 'dringend' | null;
   /** Only for the Kader, and only if the admin chose the planning status. */
-  planning: { name: string; color: string } | null;
+  planning: { name: string; color: string; done: boolean } | null;
   /** null: not invited */
   myStatus: Status | null;
   canRespond: boolean;
@@ -279,12 +279,11 @@ export interface TodoOptions {
   }[];
 }
 
-/** Own ToDo with a due date, for the event list. */
+/** Own ToDo; in the event list only those with a due date. */
 export interface MyTodo {
   id: string;
   text: string;
-  dueDate: string;
-  eventId: string | null;
+  dueDate: string | null;
   eventTitle: string | null;
 }
 

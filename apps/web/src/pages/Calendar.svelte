@@ -1,5 +1,7 @@
 <script lang="ts">
+  import CreateButton from '../components/CreateButton.svelte';
   import EventCard from '../components/EventCard.svelte';
+  import EventsSwitch from '../components/EventsSwitch.svelte';
   import Icon from '../components/Icon.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
@@ -66,20 +68,25 @@
 </script>
 
 <div class="page">
-  <TopBar title={formatMonth(`${calendar.month}-01`)}>
+  <TopBar title="Termine">
     {#snippet actions()}
       <a class="icon-btn" href="/suche" aria-label="Suchen"><Icon name="search" /></a>
-      {#if calendar.month !== today.slice(0, 7) || calendar.selected !== today}
-        <button class="btn btn-text" onclick={() => select(today)}>Heute</button>
-      {/if}
-      <button class="icon-btn" aria-label="Voriger Monat" onclick={() => move(-1)}>
-        <Icon name="back" />
-      </button>
-      <button class="icon-btn" aria-label="Nächster Monat" onclick={() => move(1)}>
-        <Icon name="chevron" />
-      </button>
     {/snippet}
   </TopBar>
+  <EventsSwitch />
+
+  <div class="month">
+    <button class="icon-btn" aria-label="Voriger Monat" onclick={() => move(-1)}>
+      <Icon name="back" />
+    </button>
+    <h2>{formatMonth(`${calendar.month}-01`)}</h2>
+    {#if calendar.month !== today.slice(0, 7) || calendar.selected !== today}
+      <button class="btn btn-text" onclick={() => select(today)}>Heute</button>
+    {/if}
+    <button class="icon-btn" aria-label="Nächster Monat" onclick={() => move(1)}>
+      <Icon name="chevron" />
+    </button>
+  </div>
 
   <div class="grid">
     {#each ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as name (name)}
@@ -128,11 +135,22 @@
   {/if}
 </div>
 
-<a class="fab" href="/termine/neu" aria-label="Termin erstellen">
-  <Icon name="plus" size={28} />
-</a>
+<CreateButton />
 
 <style>
+  .month {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .month h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
   .grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -198,20 +216,5 @@
 
   .none {
     margin: 0 16px;
-  }
-
-  .fab {
-    position: fixed;
-    right: max(16px, calc(50vw - 304px));
-    bottom: calc(76px + env(safe-area-inset-bottom));
-    z-index: 15;
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--color-primary);
-    color: #fff;
-    box-shadow: 0 4px 14px rgb(0 0 0 / 35%);
   }
 </style>

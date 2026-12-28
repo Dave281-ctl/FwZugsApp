@@ -88,7 +88,7 @@
     kader: 'Kader-Chat',
     group: 'Gruppe',
     direct: 'Einzelchat',
-    thread: 'Thread',
+    thread: 'Diskussion',
   };
 
   /** The part of a long message around the first word found literally. */
@@ -110,7 +110,7 @@
 </script>
 
 <div class="page">
-  <TopBar title="Suche" back="/termine" />
+  <TopBar title="Suche" back="/start" />
   <div class="content">
     <input
       class="input"

@@ -320,11 +320,11 @@
         {:else}
           <div class="two">
             <label class="field">
-              <span>Relevant ab</span>
+              <span>Planen ab</span>
               <input class="input" type="date" required bind:value={form.relevantFrom} />
             </label>
             <label class="field">
-              <span>Relevant bis</span>
+              <span>Planen bis</span>
               <input
                 class="input"
                 type="date"
@@ -465,7 +465,7 @@
             {/if}
           </div>
           {#if possibleEventKader.length > 0}
-            <h2 class="section-title">Termin-Kader</h2>
+            <h2 class="section-title">Hilft beim Planen</h2>
             <div class="card">
               {#each possibleEventKader as p (p.id)}
                 <label class="switch-row">

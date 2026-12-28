@@ -28,7 +28,7 @@
 </script>
 
 <div class="page">
-  <TopBar title="Ich" />
+  <TopBar title="Ich" back="/start" />
 
   <a class="card profile" href="/personen/{me.id}">
     <Avatar person={me} size={64} />

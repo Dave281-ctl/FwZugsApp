@@ -36,7 +36,7 @@
         return 'Nur das Kader liest hier mit. Die Mannschaft sieht diesen Chat nicht.';
       case 'thread':
         return chat.thread?.parentType === 'kader'
-          ? 'Hier lesen das Kader und das Termin-Kader mit.'
+          ? 'Hier lesen das Kader mit, und wer beim Termin planen hilft.'
           : 'Hier lesen alle mit, die den Termin sehen.';
       case 'group':
         return 'Nur die Mitglieder lesen mit. Wer später dazukommt, sieht auch die alten Nachrichten.';

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AnswerButtons from '../components/AnswerButtons.svelte';
   import CategoryIcon from '../components/CategoryIcon.svelte';
   import DocumentRow from '../components/DocumentRow.svelte';
   import Icon from '../components/Icon.svelte';
@@ -21,7 +22,6 @@
 
   let event = $state<EventDetail | null>(null);
   let error = $state('');
-  let busy = $state(false);
 
   let notes = $state('');
   let editingNotes = $state(false);
@@ -78,21 +78,11 @@
   /** A personal event without guests: nothing to answer, nobody else comes. */
   const alone = $derived(event?.personal === true && event.participants.length <= 1);
   const responsible = $derived(event?.participants.filter((p) => p.responsible) ?? []);
-  async function respond(status: Status) {
+  function answered(status: Status) {
     if (!event) return;
-    busy = true;
-    // A second tap takes the answer back
-    const next = event.myStatus === status ? 'offen' : status;
-    try {
-      await api.put(`/api/events/${id}/status`, { status: next });
-      event.myStatus = next;
-      const me = event.participants.find((p) => p.id === app.me?.id);
-      if (me) me.status = next;
-    } catch (err) {
-      showToast(errorMessage(err), 'error');
-    } finally {
-      busy = false;
-    }
+    event.myStatus = status;
+    const me = event.participants.find((p) => p.id === app.me?.id);
+    if (me) me.status = status;
   }
 
   function editNotes() {
@@ -171,7 +161,7 @@
           <span>{formatWhen(event, today)}</span>
           {#if !event.date && event.relevantFrom && event.relevantUntil}
             <span class="sub">
-              relevant {formatDay(event.relevantFrom, today)} – {formatDay(
+              zu planen {formatDay(event.relevantFrom, today)} – {formatDay(
                 event.relevantUntil,
                 today,
               )}
@@ -225,25 +215,7 @@
     </div>
 
     {#if event.canRespond && !alone}
-      <div class="answer">
-        <button
-          class={['btn btn-outline', { yes: event.myStatus === 'dabei' }]}
-          aria-pressed={event.myStatus === 'dabei'}
-          disabled={busy}
-          onclick={() => respond('dabei')}
-        >
-          <Icon name="check" size={20} />
-          {event.category.official ? 'Dabei' : 'Bin dabei'}
-        </button>
-        <button
-          class={['btn btn-outline', { no: event.myStatus === 'abgemeldet' }]}
-          aria-pressed={event.myStatus === 'abgemeldet'}
-          disabled={busy}
-          onclick={() => respond('abgemeldet')}
-        >
-          <Icon name="close" size={20} /> Kann nicht
-        </button>
-      </div>
+      <AnswerButtons {event} onanswered={answered} />
     {/if}
 
     {#if app.config?.modules.documents && (event.teamPdf || event.canEditTeamPdf)}
@@ -300,7 +272,7 @@
           <button class="list-item" onclick={() => openThread(t)}>
             <span class="leading"><Icon name={t.kind === 'kader' ? 'lock' : 'chat'} /></span>
             <span class="grow">
-              <span class="title">{t.kind === 'kader' ? 'Kader-Thread' : 'Zug-Thread'}</span>
+              <span class="title">{t.kind === 'kader' ? 'Im Kader' : 'Im ganzen Zug'}</span>
               <span class="sub">
                 {t.count > 0
                   ? `${t.count} ${t.count === 1 ? 'Nachricht' : 'Nachrichten'}`
@@ -404,25 +376,6 @@
 
   .head p {
     margin: 4px 0 0;
-  }
-
-  .answer {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin: 12px;
-  }
-
-  .answer .yes {
-    background: var(--ok);
-    border-color: var(--ok);
-    color: #fff;
-  }
-
-  .answer .no {
-    background: var(--danger);
-    border-color: var(--danger);
-    color: #fff;
   }
 
   .fold {

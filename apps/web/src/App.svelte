@@ -19,6 +19,7 @@
   import EventDetail from './pages/EventDetail.svelte';
   import EventEdit from './pages/EventEdit.svelte';
   import Events from './pages/Events.svelte';
+  import Home from './pages/Home.svelte';
   import Ical from './pages/Ical.svelte';
   import Invitations from './pages/Invitations.svelte';
   import Invite from './pages/Invite.svelte';
@@ -96,7 +97,7 @@
 
   $effect(() => {
     if (app.me && (route.path === '/' || route.path === '/login'))
-      navigate('/termine', { replace: true });
+      navigate('/start', { replace: true });
     if (app.me && adminOnly && !app.me.isAdmin) navigate('/ich', { replace: true });
   });
 </script>
@@ -130,7 +131,9 @@
   {const chatMedia = $derived(chatOn ? match<'id'>('/chats/:id/medien') : null)}
   {const inChat = $derived(Boolean(chatMessage || (chat && chat.id !== 'neu')))}
   {#key route.path}
-    {#if route.path === '/termine'}
+    {#if route.path === '/start'}
+      <Home />
+    {:else if route.path === '/termine'}
       <Events />
     {:else if route.path === '/termine/neu'}
       <EventEdit />

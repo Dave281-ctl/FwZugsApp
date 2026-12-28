@@ -149,13 +149,15 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 
 | Tab | Inhalt |
 |---|---|
-| **Termine** | Persönliche Liste, Startansicht |
-| **Kalender** | Alle sichtbaren Termine, neuen Termin erstellen |
+| **Start** | Startansicht: Als Nächstes, Zu erledigen, Neu, Danach (siehe 20.5) |
+| **Termine** | «Meine Liste» oder «Monat» mit allen sichtbaren Terminen |
+| **ToDos** | Übersicht aller eigenen und gemeinsamen ToDos (siehe 8.1) |
 | **Chats** | Zug-Chat, Kader-Chat, Gruppen- und Einzelchats |
 | **Personen** | Verzeichnis mit 📞-Knopf (Anruf mit einem Tipp), Dienstgrad, Fahrberechtigung, Spezialisierung |
-| **Ich** | Profil, Einstellungen, Geräte und, nur für Admins, der Admin-Bereich |
 
-Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar und durchsucht alles, was die Person sehen darf.
+- Das **Profilbild oben rechts** führt zu «Ich»: Profil, Einstellungen, Geräte und, nur für Admins, der Admin-Bereich.
+- **«＋»** auf Start, Termine und ToDos erstellt einen Termin oder ein ToDo.
+- Die **Suche** (🔍) ist oben rechts in Start, Termine und Chats erreichbar und durchsucht alles, was die Person sehen darf.
 
 ### 5.2 Terminliste («Termine»)
 
@@ -191,7 +193,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   - je nach Einstellung des Admins (siehe 7.1) das Kader-Dokument (DOCX/PDF) mit Versionsliste **oder** der Planungsstatus;
   - die Kader-Notizen.
 - **ToDos:** alle zum Termin, welche die Person sehen darf (siehe 8.1).
-- **Diskussion:** Knöpfe «Kader-Thread» und «Zug-Thread». Ein Thread existiert erst, wenn ihn jemand eröffnet.
+- **Diskussion:** Knöpfe «Im ganzen Zug» und «Im Kader». Ein Thread existiert erst, wenn ihn jemand eröffnet.
 
 ### 5.4 Kalender
 
@@ -473,12 +475,12 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 
 ## 12. Onboarding
 
-1. **Willkommen:** Was die App ist und was sie bringt.
-2. **Termine:** «Deine Termine auf einen Blick, mit einem Wisch abmelden.»
-3. **Kalender:** «Alles planen, ohne Datum vormerken.»
-4. **Chats:** «Wie WhatsApp, aber mit Terminen verknüpft und durchsuchbar.»
-5. **Personen:** «Mit einem Tipp anrufen.»
-6. **Ich:** Nachtruhe, Ferien, Mitteilungen.
+1. **Willkommen:** Alles für den Zug an einem Ort.
+2. **Start:** Was steht an, was muss ich tun, was ist neu?
+3. **Antworten:** «Dabei» oder «Kann nicht» mit einem Tipp.
+4. **Planen** (nur Kader): Planung, Notizen und Kader-ToDos im Termin.
+5. **Eigenes eintragen:** persönliche Termine und ToDos, und wer sie sieht.
+6. **Chats, Personen und Einstellungen** in je einem Satz.
 7. **Installieren:** Die Anleitung passt sich dem erkannten Gerät an:
    - iOS: Safari → Teilen → «Zum Home-Bildschirm»
    - Android: Menü → «App installieren»

@@ -20,42 +20,55 @@
 
   const name = $derived(app.config?.branding.appName ?? 'FwZugsApp');
   const steps = $derived.by(() => {
+    const kader = app.me?.group === 'kader';
+    const { chat, todos } = app.config?.modules ?? {};
     const list: Step[] = [
       {
         key: 'welcome',
         title: `Willkommen bei ${name}`,
-        text: 'Termine, Chats und alles, was unser Zug braucht, an einem Ort.',
+        text: 'Alles für unseren Zug an einem Ort, statt verteilt auf Chats, Mails und Zettel.',
       },
       {
-        key: 'events',
-        icon: 'list',
-        title: 'Termine',
-        text: 'Deine Termine auf einen Blick, mit einem Wisch abmelden.',
+        key: 'home',
+        icon: 'home',
+        title: 'Start: das Wichtigste zuerst',
+        text: 'Was steht als Nächstes an? Was musst du tun? Was ist neu? Mehr musst du dir nicht merken.',
       },
       {
-        key: 'calendar',
-        icon: 'calendar',
-        title: 'Kalender',
-        text: 'Alles planen, ohne Datum vormerken.',
+        key: 'answer',
+        icon: 'check',
+        title: 'Mit einem Tipp antworten',
+        text: 'Tippe beim Termin auf «Dabei» oder «Kann nicht». So weiss der Zug, mit wem er rechnen kann.',
       },
     ];
-    if (app.config?.modules.chat) {
+    if (kader) {
+      list.push({
+        key: 'plan',
+        icon: 'lock',
+        title: 'Übungen gemeinsam planen',
+        text: 'Planung, Notizen und Kader-ToDos stehen direkt im Termin. Die Mannschaft sieht diesen Bereich nicht.',
+      });
+    }
+    list.push({
+      key: 'create',
+      icon: 'plus',
+      title: todos ? 'Eigene Termine und ToDos' : 'Eigene Termine',
+      text: 'Mit «＋» trägst du ein, was du nicht vergessen willst. Das siehst nur du, ausser du lädst jemanden ein. Wer es sieht, steht immer dabei.',
+    });
+    if (chat) {
       list.push({
         key: 'chat',
         icon: 'chat',
-        title: 'Chats',
-        text: 'Wie WhatsApp, aber mit Terminen verknüpft und durchsuchbar.',
+        title: 'Reden, wo es hingehört',
+        text: 'Chats wie bei WhatsApp. Zu jedem Zugstermin gibt es eine eigene Diskussion, damit nichts untergeht.',
       });
     }
-    list.push(
-      { key: 'people', icon: 'people', title: 'Personen', text: 'Mit einem Tipp anrufen.' },
-      {
-        key: 'me',
-        icon: 'user',
-        title: 'Ich',
-        text: 'Nachtruhe, Ferien und Mitteilungen stellst du hier ein.',
-      },
-    );
+    list.push({
+      key: 'me',
+      icon: 'user',
+      title: 'Alle erreichbar, du bestimmst wann',
+      text: 'Unter «Personen» rufst du mit einem Tipp an. Oben rechts auf deinem Bild stellst du Nachtruhe, Ferien und Mitteilungen ein.',
+    });
     if (!isStandalone()) list.push({ key: 'install', icon: 'download', title: 'Installieren' });
     // On phones in the installed app only (plan 12)
     if ((isStandalone() || !isMobile()) && push.status !== 'unsupported') {
@@ -125,7 +138,8 @@
   .onboarding {
     position: fixed;
     inset: 0;
-    z-index: 20;
+    /* Above the tab bar when opened again from «Ich» */
+    z-index: 30;
     display: flex;
     flex-direction: column;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
