@@ -73,8 +73,14 @@ export function registerTodoRoutes(app: FastifyInstance, ctx: Ctx, notifier: Not
     ) {
       throw new HttpError(403, 'Du kannst ToDos nur dir selbst zuweisen.');
     }
-    const changed = assigneeId !== before?.assigneeId || body.eventId !== before?.eventId;
+    const changed =
+      assigneeId !== before?.assigneeId ||
+      body.eventId !== before?.eventId ||
+      body.visibility !== before?.visibility;
     const e = body.eventId && changed ? await requireEvent(ctx, viewer, body.eventId) : null;
+    if (e?.event.personal && body.visibility === 'kader') {
+      throw new HttpError(400, 'Zu einem persönlichen Termin passt nur ein privates ToDo.');
+    }
     if (assigneeId && changed) {
       const person = (await loadPersons(db)).find((p) => p.id === assigneeId);
       if (!person) throw new HttpError(400, 'Unbekannte Person');

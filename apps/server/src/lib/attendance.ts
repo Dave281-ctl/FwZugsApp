@@ -14,7 +14,8 @@ const oldest = (ctx: Ctx) => addDays(todayIn(ctx.config.TZ), -KEEP_DAYS);
 /** Only events with a date, until the list is deleted. */
 export async function hasAttendance(ctx: Ctx, viewer: Viewer, e: LoadedEvent): Promise<boolean> {
   const day = lastDay(e.event);
-  if (!can(viewer, 'attendance.manage') || day === null || day < oldest(ctx)) return false;
+  if (e.event.personal || !can(viewer, 'attendance.manage') || day === null || day < oldest(ctx))
+    return false;
   return (await getSetting(ctx.db, 'modules')).attendance;
 }
 

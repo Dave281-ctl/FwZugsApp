@@ -5,7 +5,7 @@
   import { api, errorMessage } from '../lib/api';
   import { calendar } from '../lib/calendar.svelte';
   import { addDays, formatDay, formatMonth, localToday } from '../lib/format';
-  import { app, can } from '../lib/state.svelte';
+  import { app } from '../lib/state.svelte';
   import type { EventItem } from '../lib/types';
 
   let today = $state(localToday());
@@ -128,11 +128,9 @@
   {/if}
 </div>
 
-{#if can('events.create')}
-  <a class="fab" href="/termine/neu" aria-label="Termin erstellen">
-    <Icon name="plus" size={28} />
-  </a>
-{/if}
+<a class="fab" href="/termine/neu" aria-label="Termin erstellen">
+  <Icon name="plus" size={28} />
+</a>
 
 <style>
   .grid {

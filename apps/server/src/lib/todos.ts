@@ -130,6 +130,7 @@ export function linkableEvents(viewer: Viewer, list: LoadedEvent[], people: View
     id: e.event.id,
     title: e.event.title,
     date: e.event.date,
+    personal: e.event.personal,
     helpers: isKader(viewer, e) ? eventKaderOf(e) : [],
     visibleTo: people.filter((p) => isVisible(p, e)).map((p) => p.id),
   }));

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { eventCategories, kaderNotesLog, users } from '../db/schema.js';
+import { auditLog, eventCategories, kaderNotesLog, users } from '../db/schema.js';
 import { addDays, todayIn } from '../lib/dates.js';
 import { createTestContext, TEST_DB_URL, type TestContext } from './helpers.js';
 
@@ -343,6 +343,126 @@ describe.skipIf(!TEST_DB_URL)('Termine, Zusatzfelder, Kader-Bemerkungen', () => 
       [kader.id]: false,
       [sdt.id]: true,
       [gfr.id]: true,
+    });
+  });
+
+  describe('persönliche Termine', () => {
+    const personal = async (cookie: string, body: object = {}) => {
+      const res = await t.post(
+        '/api/events/personal',
+        { title: 'Zahnarzt', date: addDays(TODAY, 2), startTime: '10:00', ...body },
+        cookie,
+      );
+      expect(res.statusCode).toBe(200);
+      return (res.json() as { id: string }).id;
+    };
+    const RANGE = `/api/events?from=${TODAY}&to=${addDays(TODAY, 30)}`;
+
+    it('sieht nur, wer ihn erstellt hat, auch kein Kader und kein Admin', async () => {
+      const { sdt, adminCookie, kaderCookie, sdtCookie, gfrCookie } = await setup();
+      const id = await personal(sdtCookie);
+      expect(await detail(id, sdtCookie)).toMatchObject({
+        personal: true,
+        canEdit: true,
+        myStatus: 'dabei',
+        creator: { id: sdt.id },
+        participants: [{ id: sdt.id }],
+        visitors: null,
+        canEditTeamPdf: false,
+      });
+      expect(await mine(sdtCookie)).toHaveLength(1);
+
+      for (const cookie of [adminCookie, kaderCookie, gfrCookie]) {
+        for (const url of [
+          `/api/events/${id}`,
+          `/api/events/${id}/threads`,
+          `/api/events/${id}/media`,
+          `/api/events/${id}/attendance`,
+          `/api/events/${id}/team-pdf`,
+        ]) {
+          expect((await t.get(url, cookie)).statusCode).toBe(404);
+        }
+        for (const url of [
+          RANGE,
+          '/api/events/mine',
+          '/api/search?q=Zahnarzt',
+          '/api/todos/options',
+        ]) {
+          expect((await t.get(url, cookie)).body).not.toContain('Zahnarzt');
+        }
+        const change = { title: 'x', date: TODAY };
+        expect((await t.send('PUT', `/api/events/${id}`, change, cookie)).statusCode).toBe(404);
+        expect((await t.send('DELETE', `/api/events/${id}`, {}, cookie)).statusCode).toBe(404);
+      }
+
+      // The log of the admin does not give it away either
+      expect((await t.send('DELETE', `/api/events/${id}`, {}, sdtCookie)).statusCode).toBe(200);
+      const log = await t.db.select().from(auditLog).where(eq(auditLog.action, 'event.delete'));
+      expect(JSON.stringify(log)).not.toContain('Zahnarzt');
+    });
+
+    it('Eingeladene sehen einander, aber es gibt keinen Kader-Bereich', async () => {
+      const { sdt, kader, gfr, adminCookie, kaderCookie, sdtCookie, gfrCookie } = await setup();
+      const id = await personal(sdtCookie, { title: 'Grillabend', include: [kader.id, gfr.id] });
+      const all = [sdt.id, kader.id, gfr.id].sort();
+      for (const cookie of [kaderCookie, gfrCookie]) {
+        const d = await detail(id, cookie);
+        expect(d.participants.map((p) => p.id).sort()).toEqual(all);
+        expect(d).toMatchObject({ canEdit: false, attendance: false, planning: null });
+        expect(d.kaderArea).toBeUndefined();
+        expect(d.participants.some((p) => p.canSet)).toBe(false);
+        expect((await t.get(`/api/events/${id}/threads`, cookie)).json()).toEqual([]);
+      }
+      expect((await t.get(`/api/events/${id}`, adminCookie)).statusCode).toBe(404);
+
+      const put = async (path: string, body: object) =>
+        (await t.send('PUT', `/api/events/${id}/${path}`, body, kaderCookie)).statusCode;
+      expect(await put('kader-notes', { text: 'x' })).toBe(404);
+      expect(await put(`participants/${sdt.id}/status`, { status: 'abgemeldet' })).toBe(403);
+      expect(await put('status', { status: 'dabei' })).toBe(200);
+      expect(
+        (await t.post(`/api/events/${id}/threads`, { kind: 'zug' }, sdtCookie)).statusCode,
+      ).toBe(404);
+      const todo = { text: 'Kohle', eventId: id };
+      const add = async (visibility: string) =>
+        (await t.post('/api/todos', { ...todo, visibility }, kaderCookie)).statusCode;
+      expect(await add('kader')).toBe(400);
+      expect(await add('privat')).toBe(200);
+    });
+
+    it('Bearbeiten: bleibt persönlich, Ersteller bleibt dabei, Antworten bleiben', async () => {
+      const { sdt, gfr, kaderCookie, sdtCookie, gfrCookie } = await setup();
+      const id = await personal(sdtCookie, { inviteMannschaft: true });
+      expect((await detail(id, gfrCookie)).participants).toHaveLength(2);
+      await t.send('PUT', `/api/events/${id}/status`, { status: 'dabei' }, gfrCookie);
+      const res = await t.send(
+        'PUT',
+        `/api/events/${id}`,
+        {
+          title: 'Neu',
+          date: addDays(TODAY, 3),
+          include: [gfr.id],
+          exclude: [sdt.id],
+          inviteKader: true,
+          eventKader: [gfr.id],
+          categoryId: await category(),
+        },
+        sdtCookie,
+      );
+      expect(res.statusCode).toBe(200);
+      const d = await detail(id, sdtCookie);
+      expect(d).toMatchObject({ title: 'Neu', personal: true, date: addDays(TODAY, 3) });
+      expect(d.participants.map((p) => [p.id, p.status]).sort()).toEqual(
+        [
+          [sdt.id, 'dabei'],
+          [gfr.id, 'dabei'],
+        ].sort(),
+      );
+      expect((await detail(id, gfrCookie)).kaderArea).toBeUndefined();
+      expect((await t.get(`/api/events/${id}`, kaderCookie)).statusCode).toBe(404);
+      expect(
+        (await t.post('/api/events/personal', { title: 'ohne Datum' }, sdtCookie)).statusCode,
+      ).toBe(400);
     });
   });
 

@@ -21,6 +21,18 @@ type UserRow = typeof users.$inferSelect;
 type RankRow = typeof ranks.$inferSelect;
 type Override = typeof eventParticipants.$inferSelect;
 
+/** Personal events belong to no category of the admin. */
+const PERSONAL: CategoryRow = {
+  id: 'persoenlich',
+  name: 'Persönlich',
+  official: false,
+  color: '#8D8F94',
+  icon: 'star',
+  iconFile: null,
+  sortOrder: 0,
+  createdAt: new Date(0),
+};
+
 export interface Participant {
   user: UserRow;
   rank: RankRow | null;
@@ -60,7 +72,7 @@ export async function loadEvents(
   const rows = await db
     .select({ event: events, category: eventCategories, status: planningStatuses })
     .from(events)
-    .innerJoin(eventCategories, eq(eventCategories.id, events.categoryId))
+    .leftJoin(eventCategories, eq(eventCategories.id, events.categoryId))
     .leftJoin(planningStatuses, eq(planningStatuses.id, events.planningStatusId))
     .where(where);
   if (rows.length === 0) return [];
@@ -84,7 +96,8 @@ export async function loadEvents(
       ),
   ]);
 
-  return rows.map(({ event, category, status }) => {
+  return rows.map(({ event, category: own, status }) => {
+    const category = own ?? PERSONAL;
     const overrides = new Map(
       overrideRows.filter((o) => o.eventId === event.id).map((o) => [o.userId, o]),
     );
@@ -124,16 +137,25 @@ export function participantOf(e: LoadedEvent, userId: string): Participant | und
   return e.participants.find((p) => p.user.id === userId);
 }
 
+/** Personal events have no Kader area, not even for invited Kader. */
+export function managesKaderArea(viewer: Viewer, e: LoadedEvent): boolean {
+  return !e.event.personal && can(viewer, 'events.kaderArea');
+}
+
 /** Kader areas: permission, or Termin-Kader of this event (plan 3.1). */
 export function seesKaderArea(viewer: Viewer, e: LoadedEvent): boolean {
-  return can(viewer, 'events.kaderArea') || (participantOf(e, viewer.id)?.eventKader ?? false);
+  return managesKaderArea(viewer, e) || (participantOf(e, viewer.id)?.eventKader ?? false);
 }
 
 /**
  * Kader sees all events. Others see events they take part in, created themselves,
  * or to which the whole Mannschaft is invited. Pure Kader events stay hidden.
+ * Personal events: only the creator and the invited, no matter which permissions (plan 20.4).
  */
 export function isVisible(viewer: Viewer, e: LoadedEvent): boolean {
+  if (e.event.personal) {
+    return e.event.createdBy === viewer.id || participantOf(e, viewer.id) !== undefined;
+  }
   return (
     can(viewer, 'events.kaderArea') ||
     e.event.createdBy === viewer.id ||
@@ -150,17 +172,27 @@ export async function requireEvent(ctx: Ctx, viewer: AuthUser, id: string): Prom
 }
 
 /** Persons of the Mannschaft with the right to create events only edit their own ones. */
-export function canEditEvent(viewer: AuthUser, event: Pick<EventRow, 'createdBy'>): boolean {
+export function canEditEvent(
+  viewer: AuthUser,
+  event: Pick<EventRow, 'createdBy' | 'personal'>,
+): boolean {
+  if (event.personal) return event.createdBy === viewer.id;
   if (!can(viewer, 'events.create')) return false;
   return viewer.isAdmin || viewer.group === 'kader' || event.createdBy === viewer.id;
 }
 
 /**
  * Who of the Kader comes and who is responsible is not for the Mannschaft (plan 20.1):
- * towards them the Zugführer is responsible for every event.
+ * towards them the Zugführer is responsible for every event. Guests of a personal event see
+ * each other.
  */
 export function seesKaderPeople(viewer: AuthUser, e: LoadedEvent): boolean {
-  return viewer.group === 'kader' || seesKaderArea(viewer, e) || canEditEvent(viewer, e.event);
+  return (
+    e.event.personal ||
+    viewer.group === 'kader' ||
+    seesKaderArea(viewer, e) ||
+    canEditEvent(viewer, e.event)
+  );
 }
 
 export function categoryDto(c: CategoryRow) {
@@ -181,6 +213,7 @@ export function eventDto(viewer: AuthUser, e: LoadedEvent, today: string) {
   const mine = participantOf(e, viewer.id);
   const kaderArea = seesKaderArea(viewer, e);
   const people = seesKaderPeople(viewer, e) ? e.participants : [];
+  const creator = event.personal && participantOf(e, event.createdBy ?? '');
   return {
     id: event.id,
     title: event.title,
@@ -193,13 +226,17 @@ export function eventDto(viewer: AuthUser, e: LoadedEvent, today: string) {
     relevantFrom: event.relevantFrom,
     relevantUntil: event.relevantUntil,
     category: categoryDto(e.category),
+    personal: event.personal,
+    /** Personal events only: who invites. */
+    creator: creator ? personRef(creator) : null,
     // «Wichtig»/«Dringend» asks the Kader to plan, so only they see it
     urgency: kaderArea ? urgencyOf(event, today) : null,
     planning: kaderArea && !isOver(event, today) ? e.planning : null,
     myStatus: mine?.status ?? null,
     canRespond: mine !== undefined && !isOver(event, today),
+    // In the list: the Kader, at personal events everybody else who is invited
     kader: people
-      .filter((p) => p.user.group === 'kader')
+      .filter((p) => (event.personal ? p.user.id !== viewer.id : p.user.group === 'kader'))
       .map((p) => ({ ...personRef(p), away: p.status === 'abgemeldet' })),
     responsible: people
       .filter((p) => p.responsible)
