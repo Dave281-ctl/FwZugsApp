@@ -121,7 +121,11 @@
     <span class="row">
       <span class="when">{formatWhen(event, today)}</span>
       {#if show.avatars && faces.length > 0}
-        <span class="avatars">
+        <span
+          class={['avatars', { planned: event.planning }]}
+          style:--planning={event.planning?.color}
+          title={event.planning ? `Planung: ${event.planning.name}` : undefined}
+        >
           {#each faces.slice(0, 6) as p (p.id)}
             <span class={['av', { off: p.away, ring: p.ring }]}>
               <Avatar person={p} size={28} />
@@ -129,6 +133,15 @@
           {/each}
           {#if faces.length > 6}<span class="more">+{faces.length - 6}</span>{/if}
         </span>
+      {:else if event.planning}
+        <span
+          class="planning-dot"
+          style:--planning={event.planning.color}
+          title="Planung: {event.planning.name}"
+        ></span>
+      {/if}
+      {#if event.planning}
+        <span class="visually-hidden">Planung: {event.planning.name}</span>
       {/if}
     </span>
     {#if show.subtitle && event.subtitle}<span class="line">{event.subtitle}</span>{/if}
@@ -268,10 +281,32 @@
     align-items: center;
   }
 
+  /* Kader only: the planning status as a coloured area behind the pictures */
+  .avatars.planned {
+    --edge: var(--planning);
+    padding: 3px 5px;
+    border-radius: 999px;
+    background: var(--planning);
+  }
+
+  .planned .more {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--surface);
+  }
+
+  .planning-dot {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--planning);
+  }
+
   .av {
     display: flex;
     border-radius: 50%;
-    border: 2px solid var(--surface);
+    border: 2px solid var(--edge, var(--surface));
   }
 
   .av + .av {

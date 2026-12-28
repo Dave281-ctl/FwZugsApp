@@ -7,7 +7,12 @@
 </script>
 
 <div class="card">
-  <SwitchRow label="Avatare des Kaders" bind:checked={list.avatars} {onchange} />
+  <SwitchRow
+    label="Bilder des Kaders"
+    hint="Nur fürs Kader sichtbar"
+    bind:checked={list.avatars}
+    {onchange}
+  />
   <SwitchRow label="Untertitel" bind:checked={list.subtitle} {onchange} />
   <SwitchRow label="Ort" bind:checked={list.location} {onchange} />
   <SwitchRow

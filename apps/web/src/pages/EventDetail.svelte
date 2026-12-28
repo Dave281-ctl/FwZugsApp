@@ -343,7 +343,7 @@
 
     {#if groups.length > 0}
       <div class="card below totals">
-        <span>Total <b>{total}</b></span>
+        {#if groups.length > 1}<span>Total <b>{total}</b></span>{/if}
         {#each totals as t (t.title)}<span>{t.title} <b>{t.n}</b></span>{/each}
       </div>
     {/if}

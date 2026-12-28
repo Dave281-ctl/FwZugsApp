@@ -207,9 +207,12 @@ export interface EventItem {
   relevantUntil: string | null;
   category: Category;
   urgency: 'wichtig' | 'dringend' | null;
+  /** Only for the Kader, and only if the admin chose the planning status. */
+  planning: { name: string; color: string } | null;
   /** null: not invited */
   myStatus: Status | null;
   canRespond: boolean;
+  /** Empty for those who may not see who of the Kader comes. */
   kader: (PersonRef & { away: boolean })[];
   responsible: (PersonRef & { away: boolean })[];
 }

@@ -15,6 +15,7 @@ import {
   personRef,
   requireEvent,
   seesKaderArea,
+  seesKaderPeople,
   sortByDate,
   sortForList,
 } from '../lib/events.js';
@@ -175,6 +176,8 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
     const kaderArea = seesKaderArea(viewer, e);
     const canEdit = canEditEvent(viewer, e.event);
     const manages = can(viewer, 'events.kaderArea');
+    const kaderPeople = seesKaderPeople(viewer, e);
+    const people = e.participants.filter((p) => kaderPeople || p.user.group === 'mannschaft');
     return {
       ...eventDto(viewer, e, today()),
       canEdit,
@@ -183,11 +186,11 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
       todos: await todosOfEvent(ctx, viewer, e),
       attendance: await hasAttendance(ctx, viewer, e),
       visitors: await countVisitors(ctx, id),
-      participants: e.participants.map((p) => ({
+      participants: people.map((p) => ({
         ...personRef(p),
         group: p.user.group,
         status: p.status,
-        responsible: p.responsible,
+        responsible: kaderPeople && p.responsible,
         canSet: !isOver(e.event, today()) && mayRespondFor(viewer, p.user),
         ...(kaderArea || canEdit ? { eventKader: p.eventKader } : {}),
       })),

@@ -162,6 +162,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
   - **Zeile 2:** Datum und Zeit, oder «noch kein Datum». Rechts davon die Kader-Avatare (4–6) in der Admin-Reihenfolge:
     - abgemeldet: stark abgeschwächt;
     - nicht eingeplant: erscheint nicht.
+    - Die Mannschaft sieht keine Kader-Avatare. Fürs Kader zeigt die Fläche dahinter die Farbe des Planungsstatus (siehe 20.1).
   - **Zeile 3:** Untertitel (optional).
 - **Reihenfolge oben in der Liste:**
   1. **Termine von heute** stehen immer zuoberst. So sieht man am Durchführungstag die aktuelle Übung als Erstes.
@@ -180,7 +181,7 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 ### 5.3 Termin-Detailansicht (eigene Seite)
 
 - **Kopfbereich** (für alle): Titel, Kategorie, Datum, optional Ort mit Kartenlink, Teilnahmeknöpfe.
-- **Teilnehmende:** zuerst Kader, dann Mannschaft, je mit Status.
+- **Teilnehmende:** zuerst Kader, dann Mannschaft, je mit Status. Die Mannschaft sieht nur die Mannschaft, ohne Kader und Verantwortliche (siehe 20.1).
 - **Mannschafts-PDF** (für alle): «Übungsablauf». Es wird nicht versioniert, ein neues PDF ersetzt das alte.
 - **Kader-Bereich**: dezent anders hinterlegt, mit 🔒-Symbol und der Beschriftung «Nur Kader sichtbar». Darin liegen:
   - je nach Einstellung des Admins (siehe 7.1) das Kader-Dokument (DOCX/PDF) mit Versionsliste **oder** der Planungsstatus;

@@ -356,7 +356,8 @@
         {/if}
       </div>
       <p class="hint content">
-        Nur eingeladene Personen. In der Terminliste haben sie einen Ring ums Bild.
+        Nur eingeladene Personen. In der Terminliste haben sie einen Ring ums Bild. Die Mannschaft
+        sieht nicht, wer verantwortlich ist.
       </p>
 
       <div class="content">
