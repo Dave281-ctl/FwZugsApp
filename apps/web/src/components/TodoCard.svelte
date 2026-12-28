@@ -9,7 +9,17 @@
 
   // Stays in the list until the next visit, so a wrong tap can be taken back
   let done = $state(false);
-  const late = $derived(!done && todo.dueDate < today);
+  const late = $derived(!done && todo.dueDate !== null && todo.dueDate < today);
+
+  const when = $derived(
+    todo.dueDate === null
+      ? ''
+      : late
+        ? `überfällig seit ${formatDay(todo.dueDate, today)}`
+        : todo.dueDate === today
+          ? 'heute'
+          : `bis ${formatDay(todo.dueDate, today)}`,
+  );
 
   async function toggle() {
     const before = done;
@@ -27,16 +37,12 @@
   <CheckButton checked={done} label={`«${todo.text}» erledigt`} onclick={toggle} />
   <a class="grow" href="/todos/{todo.id}">
     <span class="text">{todo.text}</span>
-    <span class="sub">
-      <span class={{ late }}>
-        {late
-          ? `überfällig seit ${formatDay(todo.dueDate, today)}`
-          : todo.dueDate === today
-            ? 'heute'
-            : `bis ${formatDay(todo.dueDate, today)}`}
+    {#if when || todo.eventTitle}
+      <span class="sub">
+        <span class={{ late }}>{when}</span>
+        {when && todo.eventTitle ? '· ' : ''}{todo.eventTitle ?? ''}
       </span>
-      {todo.eventTitle ? `· ${todo.eventTitle}` : ''}
-    </span>
+    {/if}
   </a>
 </div>
 

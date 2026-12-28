@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { goBack } from '../lib/router.svelte';
+  import { app } from '../lib/state.svelte';
+  import Avatar from './Avatar.svelte';
   import Icon from './Icon.svelte';
 
   let { title, back, actions }: { title: string; back?: string; actions?: Snippet } = $props();
@@ -13,7 +15,14 @@
     </button>
   {/if}
   <h1>{title}</h1>
-  <div class="actions">{@render actions?.()}</div>
+  <div class="actions">
+    {@render actions?.()}
+    {#if !back && app.me}
+      <a class="icon-btn" href="/ich" aria-label="Ich: Profil und Einstellungen">
+        <Avatar person={app.me} size={32} />
+      </a>
+    {/if}
+  </div>
 </header>
 
 <style>
@@ -46,5 +55,9 @@
   .actions {
     display: flex;
     gap: 4px;
+  }
+
+  .actions a {
+    text-decoration: none;
   }
 </style>

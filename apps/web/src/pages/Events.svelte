@@ -1,6 +1,8 @@
 <script lang="ts">
   import BirthdayCard from '../components/BirthdayCard.svelte';
+  import CreateButton from '../components/CreateButton.svelte';
   import EventCard from '../components/EventCard.svelte';
+  import EventsSwitch from '../components/EventsSwitch.svelte';
   import Icon from '../components/Icon.svelte';
   import TodoCard from '../components/TodoCard.svelte';
   import TopBar from '../components/TopBar.svelte';
@@ -74,7 +76,7 @@
     const entries = events.map((e, i): Entry => ({ event: i, date: e.date }));
     if (past) return [{ title: null, entries }];
     const due = [
-      ...todos.map((todo): Entry => ({ todo, date: todo.dueDate })),
+      ...todos.map((todo): Entry => ({ todo, date: todo.dueDate! })),
       ...birthdays.map((birthday): Entry => ({ birthday, date: birthday.date })),
     ];
     const current = (x: Entry) => x.date !== null && x.date <= today;
@@ -97,11 +99,13 @@
   <TopBar title={past ? 'Frühere Termine' : 'Termine'}>
     {#snippet actions()}
       <a class="icon-btn" href="/suche" aria-label="Suchen"><Icon name="search" /></a>
-      <button class="btn btn-text" onclick={toggle}>
-        {past ? 'Zurück zu heute' : 'Frühere anzeigen'}
-      </button>
     {/snippet}
   </TopBar>
+  <EventsSwitch />
+  <button class="btn btn-text" onclick={toggle}>
+    <Icon name={past ? 'down' : 'up'} size={18} />
+    {past ? 'Zurück zu heute' : 'Frühere anzeigen'}
+  </button>
 
   {#if error}
     <p class="empty error-text">{error}</p>
@@ -109,7 +113,7 @@
     <p class="empty">
       {past
         ? 'Es gibt keine früheren Termine.'
-        : 'Du hast keine anstehenden Termine. Alle Termine findest du im Kalender.'}
+        : 'Du hast keine anstehenden Termine. Hier steht alles, wozu du eingeladen bist, und was du mit «＋» selbst einträgst.'}
     </p>
   {:else}
     {#each parts as part (part.title)}
@@ -126,3 +130,5 @@
     {/each}
   {/if}
 </div>
+
+<CreateButton onsaved={() => load(past)} />

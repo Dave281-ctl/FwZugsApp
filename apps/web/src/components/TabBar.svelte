@@ -7,8 +7,8 @@
 
   const tabs = $derived(
     [
-      { href: '/termine', label: 'Termine', icon: 'list' as IconName, show: true },
-      { href: '/kalender', label: 'Kalender', icon: 'calendar' as IconName, show: true },
+      { href: '/start', label: 'Start', icon: 'home' as IconName, show: true },
+      { href: '/termine', label: 'Termine', icon: 'calendar' as IconName, show: true },
       {
         href: '/todos',
         label: 'ToDos',
@@ -17,7 +17,6 @@
       },
       { href: '/chats', label: 'Chats', icon: 'chat' as IconName, show: app.config?.modules.chat },
       { href: '/personen', label: 'Personen', icon: 'people' as IconName, show: true },
-      { href: '/ich', label: 'Ich', icon: 'user' as IconName, show: true },
     ].filter((t) => t.show),
   );
 
@@ -26,7 +25,7 @@
   const isActive = (href: string) =>
     route.path === href ||
     route.path.startsWith(href + '/') ||
-    (href === '/ich' && (route.path.startsWith('/admin') || route.path.startsWith('/einladen')));
+    (href === '/termine' && route.path === '/kalender');
 </script>
 
 <nav class="tabbar">

@@ -55,7 +55,7 @@
   });
 
   const labels: [keyof Modules, string, string][] = [
-    ['chat', 'Chat', 'Zug-Chat, Kader-Chat, Gruppen und Threads'],
+    ['chat', 'Chat', 'Zug-Chat, Kader-Chat, Gruppen und Diskussionen zu Terminen'],
     ['documents', 'Dokumente in Terminen', 'Kader-Dokument und Mannschafts-PDF'],
     ['attendance', 'Präsenzliste', 'Abhaken, wer an der Übung ist'],
     ['todos', 'ToDos', 'Aufgaben zu Terminen verteilen'],

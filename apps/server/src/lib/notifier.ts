@@ -464,16 +464,16 @@ export class Notifier {
         return {
           title: `Abgesagt: ${String(last.data?.title)}`,
           body: String(last.data?.when),
-          url: '/termine',
-          back: '/termine',
+          url: '/start',
+          back: '/start',
         };
       }
       case 'summary':
         return {
           title: 'Willkommen zurück!',
           body: String(last.data?.text),
-          url: '/termine',
-          back: '/termine',
+          url: '/start',
+          back: '/start',
         };
       case 'test':
         return null;

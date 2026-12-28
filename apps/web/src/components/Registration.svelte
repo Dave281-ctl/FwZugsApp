@@ -56,7 +56,7 @@
             </span>
             {#if p.responsible || p.eventKader}
               <span class="sub">
-                {[p.responsible && 'Verantwortlich', p.eventKader && 'Termin-Kader']
+                {[p.responsible && 'Verantwortlich', p.eventKader && 'Hilft beim Planen']
                   .filter(Boolean)
                   .join(' · ')}
               </span>

@@ -402,7 +402,7 @@
     if (!chat || chat.type === 'direct') return '';
     if (chat.thread) {
       const day = chat.thread.event.date;
-      return `Thread zum Termin${day ? ` vom ${formatDayShort(day)}` : ''}`;
+      return `Diskussion zum Termin${day ? ` vom ${formatDayShort(day)}` : ''}`;
     }
     return `${chat.members.length} Personen`;
   });

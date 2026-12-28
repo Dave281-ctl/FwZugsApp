@@ -48,7 +48,7 @@ export interface LoadedEvent {
   /** In the order defined by the admin. */
   participants: Participant[];
   /** Null if the admin chose the Kader document instead (plan 7.1). */
-  planning: { name: string; color: string } | null;
+  planning: { name: string; color: string; done: boolean } | null;
 }
 
 export type Urgency = 'wichtig' | 'dringend' | null;
@@ -114,7 +114,9 @@ export async function loadEvents(
         };
       });
     const planning =
-      mode === 'status' && status ? { name: status.name, color: status.color } : null;
+      mode === 'status' && status
+        ? { name: status.name, color: status.color, done: status.done }
+        : null;
     return { event, category, overrides, participants, planning };
   });
 }

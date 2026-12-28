@@ -173,7 +173,6 @@ export function registerEventRoutes(app: FastifyInstance, ctx: Ctx, notifier: No
                       id: todo.id,
                       text: todo.text,
                       dueDate: todo.dueDate,
-                      eventId: event?.id ?? null,
                       eventTitle: event?.title ?? null,
                     },
                   ]

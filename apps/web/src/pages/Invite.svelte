@@ -43,7 +43,7 @@
         standalone: isStandalone(),
       });
       await loadMe();
-      navigate('/termine', { replace: true });
+      navigate('/start', { replace: true });
     } catch (err) {
       error = errorMessage(err);
     } finally {

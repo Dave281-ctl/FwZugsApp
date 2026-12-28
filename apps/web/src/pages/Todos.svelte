@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CreateButton from '../components/CreateButton.svelte';
   import TodoList from '../components/TodoList.svelte';
   import TopBar from '../components/TopBar.svelte';
   import { api, errorMessage } from '../lib/api';
@@ -106,3 +107,5 @@
     {/each}
   {/if}
 </div>
+
+<CreateButton onsaved={load} />
