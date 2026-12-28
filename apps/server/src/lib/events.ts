@@ -6,12 +6,14 @@ import {
   eventCategories,
   eventParticipants,
   events,
+  planningStatuses,
   ranks,
   users,
   type ParticipantStatus,
 } from '../db/schema.js';
 import { daysBetween, todayIn } from './dates.js';
 import { HttpError } from './http.js';
+import { getSetting } from './settings.js';
 
 export type EventRow = typeof events.$inferSelect;
 export type CategoryRow = typeof eventCategories.$inferSelect;
@@ -33,6 +35,8 @@ export interface LoadedEvent {
   overrides: Map<string, Override>;
   /** In the order defined by the admin. */
   participants: Participant[];
+  /** Null if the admin chose the Kader document instead (plan 7.1). */
+  planning: { name: string; color: string } | null;
 }
 
 export type Urgency = 'wichtig' | 'dringend' | null;
@@ -54,13 +58,15 @@ export async function loadEvents(
   where: SQL | undefined,
 ): Promise<LoadedEvent[]> {
   const rows = await db
-    .select({ event: events, category: eventCategories })
+    .select({ event: events, category: eventCategories, status: planningStatuses })
     .from(events)
     .innerJoin(eventCategories, eq(eventCategories.id, events.categoryId))
+    .leftJoin(planningStatuses, eq(planningStatuses.id, events.planningStatusId))
     .where(where);
   if (rows.length === 0) return [];
 
-  const [people, overrideRows] = await Promise.all([
+  const [{ mode }, people, overrideRows] = await Promise.all([
+    getSetting(db, 'planning'),
     db
       .select({ user: users, rank: ranks })
       .from(users)
@@ -78,7 +84,7 @@ export async function loadEvents(
       ),
   ]);
 
-  return rows.map(({ event, category }) => {
+  return rows.map(({ event, category, status }) => {
     const overrides = new Map(
       overrideRows.filter((o) => o.eventId === event.id).map((o) => [o.userId, o]),
     );
@@ -94,7 +100,9 @@ export async function loadEvents(
           responsible: o?.responsible ?? false,
         };
       });
-    return { event, category, overrides, participants };
+    const planning =
+      mode === 'status' && status ? { name: status.name, color: status.color } : null;
+    return { event, category, overrides, participants, planning };
   });
 }
 
@@ -147,6 +155,14 @@ export function canEditEvent(viewer: AuthUser, event: Pick<EventRow, 'createdBy'
   return viewer.isAdmin || viewer.group === 'kader' || event.createdBy === viewer.id;
 }
 
+/**
+ * Who of the Kader comes and who is responsible is not for the Mannschaft (plan 20.1):
+ * towards them the Zugführer is responsible for every event.
+ */
+export function seesKaderPeople(viewer: AuthUser, e: LoadedEvent): boolean {
+  return viewer.group === 'kader' || seesKaderArea(viewer, e) || canEditEvent(viewer, e.event);
+}
+
 export function categoryDto(c: CategoryRow) {
   return {
     id: c.id,
@@ -163,6 +179,8 @@ const hhmm = (t: string | null) => t?.slice(0, 5) ?? null;
 export function eventDto(viewer: AuthUser, e: LoadedEvent, today: string) {
   const { event } = e;
   const mine = participantOf(e, viewer.id);
+  const kaderArea = seesKaderArea(viewer, e);
+  const people = seesKaderPeople(viewer, e) ? e.participants : [];
   return {
     id: event.id,
     title: event.title,
@@ -176,13 +194,14 @@ export function eventDto(viewer: AuthUser, e: LoadedEvent, today: string) {
     relevantUntil: event.relevantUntil,
     category: categoryDto(e.category),
     // «Wichtig»/«Dringend» asks the Kader to plan, so only they see it
-    urgency: seesKaderArea(viewer, e) ? urgencyOf(event, today) : null,
+    urgency: kaderArea ? urgencyOf(event, today) : null,
+    planning: kaderArea && !isOver(event, today) ? e.planning : null,
     myStatus: mine?.status ?? null,
     canRespond: mine !== undefined && !isOver(event, today),
-    kader: e.participants
+    kader: people
       .filter((p) => p.user.group === 'kader')
       .map((p) => ({ ...personRef(p), away: p.status === 'abgemeldet' })),
-    responsible: e.participants
+    responsible: people
       .filter((p) => p.responsible)
       .map((p) => ({ ...personRef(p), away: p.status === 'abgemeldet' })),
   };

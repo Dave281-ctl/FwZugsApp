@@ -40,6 +40,7 @@ const loaded = (e: Partial<EventRow>): LoadedEvent => ({
   category,
   overrides: new Map(),
   participants: [],
+  planning: null,
 });
 
 describe('Datum', () => {

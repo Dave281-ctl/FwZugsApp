@@ -132,6 +132,56 @@ describe.skipIf(!TEST_DB_URL)('Termine, Zusatzfelder, Kader-Bemerkungen', () => 
     expect((await detail(id, kaderCookie)).participants.some((p) => p.responsible)).toBe(false);
   });
 
+  it('Mannschaft erfährt weder, wer vom Kader kommt, noch wer verantwortlich ist', async () => {
+    const { admin, kader, sdt, gfr, adminCookie, kaderCookie, sdtCookie, gfrCookie } =
+      await setup();
+    const id = await create(kaderCookie, { responsible: [kader.id, sdt.id], eventKader: [gfr.id] });
+    const range = `/api/events?from=${TODAY}&to=${addDays(TODAY, 30)}`;
+
+    const seen = await detail(id, sdtCookie);
+    expect(seen.participants.map((p) => p.id).sort()).toEqual([sdt.id, gfr.id].sort());
+    expect(seen.participants.some((p) => p.responsible)).toBe(false);
+    for (const url of [`/api/events/${id}`, range, '/api/events/mine']) {
+      const { body } = await t.get(url, sdtCookie);
+      expect(body).toContain('Übung Brand');
+      expect(body).not.toContain(kader.id);
+      expect(body).not.toContain(admin.id);
+      expect(body).not.toContain('"responsible":true');
+    }
+
+    // Kader, admin and the Termin-Kader of this event see everybody
+    for (const cookie of [adminCookie, kaderCookie, gfrCookie]) {
+      expect((await detail(id, cookie)).participants).toHaveLength(4);
+      expect((await t.get('/api/events/mine', cookie)).body).toContain(kader.id);
+    }
+
+    // Whoever organises an event has to see all guests
+    await t.send(
+      'PUT',
+      `/api/admin/users/${sdt.id}/permissions`,
+      { permissions: ['events.create'] },
+      adminCookie,
+    );
+    const own = await create(sdtCookie, { title: 'Zugsabend' }, false);
+    expect((await detail(own, sdtCookie)).participants).toHaveLength(4);
+    expect((await detail(id, sdtCookie)).participants).toHaveLength(2);
+  });
+
+  it('Planungsstatus in der Liste: nur fürs Kader und nur in diesem Modus', async () => {
+    const { adminCookie, kaderCookie, sdtCookie } = await setup();
+    await create(kaderCookie);
+    const planning = async (cookie: string) =>
+      (
+        (await t.get('/api/events/mine', cookie)).json() as {
+          events: { planning: { name: string; color: string } | null }[];
+        }
+      ).events[0]?.planning;
+    expect(await planning(kaderCookie)).toBeNull();
+    await t.send('PUT', '/api/admin/settings/planning', { mode: 'status' }, adminCookie);
+    expect(await planning(kaderCookie)).toMatchObject({ name: 'Offen' });
+    expect(await planning(sdtCookie)).toBeNull();
+  });
+
   it('An- und Abmelden bleibt beim Bearbeiten erhalten', async () => {
     const { sdt, kaderCookie, sdtCookie } = await setup();
     const id = await create(kaderCookie);
