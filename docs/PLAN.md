@@ -610,6 +610,7 @@ FwZugsApp/
 | M5 | Push und Mail, Nachtruhe, Ferien, Erinnerungen, Absender-Hinweis, Push-Monitoring, Onboarding | |
 | M6 | ToDos, Präsenzliste | |
 | M7 | Updater, Backups, Aufräumjobs (2-Jahres-Löschung), Härtung, Betriebsanleitung | |
+| M8 | Übersichtlichkeit: Startseite, persönliche Termine, ToDo-Bereich, Teilnahme & Präsenz (siehe Kapitel 20) | Release 0.1.0 |
 
 ## 18. Hinweise zur Bedienbarkeit (Handy)
 
@@ -624,3 +625,46 @@ FwZugsApp/
 2. **2-Jahres-Löschung:** Sie betrifft alle Inhalte (Nachrichten, Fotos, Dateien, Termine), nur die Personen bleiben (siehe 7.2).
 3. **Lizenz:** MIT.
 4. **Dienstgrad durch Kader:** Das Kader darf den Dienstgrad von Personen der Mannschaft ändern. Die Gruppe folgt automatisch dem neuen Dienstgrad, eine Beförderung zum Kader ist so bewusst möglich (siehe 10.1).
+
+## 20. Übersichtlichkeit (Ziel für v0.1.0)
+
+Die App beantwortet beim Öffnen drei Fragen: Was steht als Nächstes an? Was muss ich tun? Was ist neu? Dieses Kapitel beschreibt das Ziel. Jeder Schritt passt bei der Umsetzung auch die betroffenen Kapitel oben an; bis dahin gilt bei Widersprüchen dieses Kapitel.
+
+### 20.1 Kader-Teilnahme und Planungsfarbe (Schritt 1)
+
+- Bei Zugsterminen sieht die Mannschaft weder Bilder, Namen und Anzahl des Kaders noch die Verantwortlichen. Gegenüber der Mannschaft ist der Zugführer für alle Termine verantwortlich. Der Server liefert diese Angaben gar nicht aus.
+- Ausnahmen: Das Termin-Kader und wer den Termin bearbeiten darf, sehen alle.
+- Wer den Kader-Bereich sieht, erkennt in der Terminliste den Planungsstatus an der Farbe hinter den Kader-Bildern, ohne Bilder an einem farbigen Punkt. Das gilt nur, wenn der Admin «Planungsstatus» gewählt hat (siehe 7.1). Der Status steht im Termin auch als Text.
+
+### 20.2 Teilnahme & Präsenz (Schritt 2)
+
+- Im Termin steht statt der Personenlisten eine Zeile mit den Zahlen. Sie öffnet die Seite «Teilnahme & Präsenz»:
+  - **Anmeldung:** wer kommt; Berechtigte setzen hier den Status anderer.
+  - **Start:** wer da ist; am Termintag direkt geöffnet.
+  - **Ende:** nur Personen und Gäste, die am Start abgehakt wurden. «＋ Später gekommen» ergänzt Nachzügler. Wurde am Start niemand abgehakt, erklärt das ein Hinweis.
+- Ohne Recht für die Präsenzliste, ohne Datum oder ohne das Modul gibt es nur «Anmeldung».
+- Reihenfolge im Termin: Kopf, eigene Antwort, Ablauf/PDF, ToDos, Teilnahme, Diskussion, Kader-Bereich (einklappbar).
+
+### 20.3 ToDos (Schritt 3)
+
+- Alle können ToDos erstellen, auch ohne Termin. Sie lassen sich später mit einem Termin verknüpfen und wieder lösen.
+- **Anderen zuweisen** ist ein eigenes Recht, das der Admin pro Gruppe oder Person vergibt. Standard: Kader ja, Mannschaft nein.
+- Übersicht: «Für mich», «Von mir erstellt», fürs Kader zusätzlich «Kader»; sortiert nach überfällig, bald fällig, ohne Datum.
+- Zwei Sichtbarkeiten:
+  - **Privat:** Ersteller und zugewiesene Person;
+  - **Kader:** ganzes Kader, zugewiesene Person und Termin-Kader des verknüpften Termins.
+- Jedes ToDo zeigt im Klartext, wer es sieht. Verknüpfen ändert die Sichtbarkeit nie ohne Hinweis. Sieht die zugewiesene Person den Termin nicht, wird das Verknüpfen abgelehnt.
+- Bestehende ToDos werden zu «Kader». Wird ein Termin gelöscht, bleiben offene ToDos ohne Termin erhalten.
+
+### 20.4 Persönliche Termine (Schritt 4)
+
+- Alle dürfen sie ohne Zusatzrecht erstellen: Titel, Datum/Zeit, Ort, «Wer kommt mit?». Standard ist «Nur ich»; eingeladen werden einzelne Personen oder die ganze Mannschaft.
+- Wer Zugstermine erstellen darf, wählt zuerst zwischen Zugstermin und persönlichem Termin.
+- Nur Ersteller und Eingeladene sehen sie, auch in Suche und Chat. Kader und Admins ohne Einladung sehen sie nicht. Das Protokoll enthält keine Titel.
+- Alle Eingeladenen sehen einander. Kader-Bereich, Präsenzliste und Zug-Diskussion gibt es nicht.
+
+### 20.5 Startseite, Navigation, Einführung (Schritt 5)
+
+- Tabs: Start, Termine (Liste | Monat), ToDos, Chats, Personen. «Ich» ist das Profilbild oben rechts. «＋» auf Start, Termine und ToDos erstellt Termin oder ToDo.
+- Startseite: Als Nächstes (mit Antwortknöpfen), Zu erledigen, Neu, Danach.
+- Die Einführung erklärt den Nutzen, je nach Kader oder Mannschaft. Die Karte «Erste Schritte» verschwindet, sobald alles erledigt ist. Leere Seiten erklären, was hier erscheint. Fachwörter werden durch Alltagswörter ersetzt.
