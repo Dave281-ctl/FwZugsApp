@@ -19,7 +19,7 @@ import { isVisible, loadEvents, personRef, seesKaderArea, sortByDate } from '../
 import { excerpt } from '../lib/excerpt.js';
 import { parse } from '../lib/http.js';
 import { eventCardDto } from '../lib/messages.js';
-import { seesAllTodos } from '../lib/todos.js';
+import { loadTodos } from '../lib/todos.js';
 import { getSetting } from '../lib/settings.js';
 
 const LIMIT = 50;
@@ -114,31 +114,16 @@ export function registerSearchRoutes(app: FastifyInstance, ctx: Ctx) {
     };
 
     async function searchTodos() {
-      const hits = await db
-        .select()
-        .from(todos)
-        .where(matches(todos.text, words))
-        .orderBy(desc(todos.createdAt));
-      if (hits.length === 0) return [];
-      const ids = [...new Set(hits.map((h) => h.eventId))];
-      const found = await loadEvents(db, config.TZ, inArray(events.id, ids));
-      return hits
-        .flatMap((h) => {
-          const e = found.find((x) => x.event.id === h.eventId);
-          if (!e || !isVisible(viewer, e)) return [];
-          if (h.assigneeId !== viewer.id && !seesAllTodos(viewer, e)) return [];
-          return [
-            {
-              id: h.id,
-              text: h.text,
-              done: h.doneAt !== null,
-              dueDate: h.dueDate,
-              eventId: e.event.id,
-              eventTitle: e.event.title,
-            },
-          ];
-        })
-        .slice(0, LIMIT);
+      return (await loadTodos(ctx, viewer, matches(todos.text, words)))
+        .sort((a, b) => b.todo.createdAt.getTime() - a.todo.createdAt.getTime())
+        .slice(0, LIMIT)
+        .map(({ todo, event }) => ({
+          id: todo.id,
+          text: todo.text,
+          done: todo.doneAt !== null,
+          dueDate: todo.dueDate,
+          eventTitle: event?.event.title ?? null,
+        }));
     }
 
     /** Names and contents. Of the Kader document, the newest version with a hit (plan 7). */

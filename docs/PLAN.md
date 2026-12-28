@@ -78,7 +78,9 @@ Alles läuft in **einem** App-Image. Das Frontend wird vom Backend ausgeliefert.
 | Kalender mit allen sichtbaren Terminen | ✔ | ✔ | ✔ |
 | Termine erstellen/bearbeiten | – (Admin kann freigeben, siehe unten) | ✔ | ✔ |
 | Kader-Bereiche in Terminen sehen | – (ausser Termin-Kader) | ✔ | ✔ |
-| ToDos erstellen/zuweisen | – | ✔ | ✔ |
+| Eigene ToDos erstellen | ✔ | ✔ | ✔ |
+| Kader-ToDos sehen, erstellen und bearbeiten | – | ✔ | ✔ |
+| ToDos anderen zuweisen | – (Admin kann freigeben) | ✔ | ✔ |
 | Eigene zugewiesene ToDos sehen/abhaken | ✔ | ✔ | ✔ |
 | Präsenzliste führen | – | ✔ | ✔ |
 | Kader-Chat | – | ✔ | ✔ |
@@ -185,8 +187,8 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 - **Mannschafts-PDF** (für alle): «Übungsablauf». Es wird nicht versioniert, ein neues PDF ersetzt das alte.
 - **Kader-Bereich**: dezent anders hinterlegt, mit 🔒-Symbol und der Beschriftung «Nur Kader sichtbar». Darin liegen:
   - je nach Einstellung des Admins (siehe 7.1) das Kader-Dokument (DOCX/PDF) mit Versionsliste **oder** der Planungsstatus;
-  - die ToDos. Sie erscheinen nur, wenn es welche gibt. Personen aus der Mannschaft sehen nur ihre eigenen ToDos, und diese ausserhalb des Kader-Bereichs.
   - die Kader-Notizen.
+- **ToDos:** alle zum Termin, welche die Person sehen darf (siehe 8.1).
 - **Diskussion:** Knöpfe «Kader-Thread» und «Zug-Thread». Ein Thread existiert erst, wenn ihn jemand eröffnet.
 
 ### 5.4 Kalender
@@ -326,13 +328,17 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 
 ### 8.1 ToDos
 
-- Jedes Kader kann in einem Termin ToDos erfassen, in einer Schnell-Eingabezeile wie bei einer Notiz-App.
-- Ein ToDo kann optional einer Person zugewiesen werden und ein Fälligkeitsdatum haben.
-- Ein ToDo mit Fälligkeitsdatum erscheint in der Terminliste der zugewiesenen Person.
-- Abgehakt bedeutet erledigt. Abhaken dürfen das Kader und die zugewiesene Person.
-- Zuweisen kann man nur Personen, die den Termin sehen. Verliert jemand die Sicht auf den Termin, verschwinden auch die ToDos bei dieser Person.
-- Überfällige ToDos bleiben in der Terminliste unter «Heute», bis sie erledigt sind. ToDos ohne Datum sieht man nur im Termin.
-- Das Termin-Kader sieht alle ToDos des Termins, hakt aber nur die eigenen ab.
+- Alle können ToDos erstellen, in einer Schnell-Eingabezeile wie bei einer Notiz-App oder mit allen Angaben unter «Details». Ein Termin ist nicht nötig und lässt sich später verknüpfen oder lösen.
+- Ein ToDo kann ein Fälligkeitsdatum haben. Anderen zuweisen darf nur, wer das Recht «ToDos anderen Personen zuweisen» hat (Standard: Kader).
+- **Wer es sieht** steht bei jedem ToDo im Klartext, z.B. «Sichtbar für: dich und Anna Huber»:
+  - **Privat:** wer es erstellt hat und die zugewiesene Person. Auch Admins sehen es nicht.
+  - **Ganzes Kader:** dazu das Kader und das Termin-Kader des verknüpften Termins. Erstellen darf es, wer das Recht «Kader-ToDos» hat.
+  - Ändern kann das nur, wer das ToDo erstellt hat. Verknüpfen allein zeigt es niemandem sonst, ausser bei Kader-ToDos dem Termin-Kader; das Formular sagt es vor dem Speichern.
+- **Übersicht** im Tab «ToDos»: «Für mich», «Von mir» und fürs Kader «Kader», sortiert nach überfällig, bald fällig (7 Tage), später und ohne Datum. Erledigte bleiben dort 14 Tage sichtbar.
+- Abhaken dürfen die zugewiesene Person, wer es erstellt hat und bei Kader-ToDos das Kader. Das Termin-Kader hakt nur die eigenen ab.
+- Zuweisen kann man nur Personen, die den verknüpften Termin sehen. Verliert jemand die Sicht auf den Termin, verschwinden auch die ToDos bei dieser Person.
+- Ein ToDo mit Fälligkeitsdatum erscheint in der Terminliste der zugewiesenen Person. Überfällige bleiben dort unter «Heute», bis sie erledigt sind.
+- Wird ein Termin gelöscht, bleiben offene ToDos ohne Termin erhalten. ToDos ohne Termin werden 2 Jahre nach dem Erledigen gelöscht, offene 2 Jahre nach der letzten Änderung, frühestens nach der Fälligkeit.
 - Wer ein ToDo bekommt, wird nach 1 Minute benachrichtigt (siehe 9.1). Mehrere zum gleichen Termin werden zusammengefasst. Wer sich selbst eines zuweist, bekommt nichts.
 
 ### 8.2 Präsenzliste
@@ -650,7 +656,7 @@ Die App beantwortet beim Öffnen drei Fragen: Was steht als Nächstes an? Was mu
 
 - Alle können ToDos erstellen, auch ohne Termin. Sie lassen sich später mit einem Termin verknüpfen und wieder lösen.
 - **Anderen zuweisen** ist ein eigenes Recht, das der Admin pro Gruppe oder Person vergibt. Standard: Kader ja, Mannschaft nein.
-- Übersicht: «Für mich», «Von mir erstellt», fürs Kader zusätzlich «Kader»; sortiert nach überfällig, bald fällig, ohne Datum.
+- Übersicht: «Für mich», «Von mir», fürs Kader zusätzlich «Kader»; sortiert nach überfällig, bald fällig, ohne Datum.
 - Zwei Sichtbarkeiten:
   - **Privat:** Ersteller und zugewiesene Person;
   - **Kader:** ganzes Kader, zugewiesene Person und Termin-Kader des verknüpften Termins.

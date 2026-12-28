@@ -9,6 +9,7 @@ import {
   messages,
   notifications,
   sessions,
+  todos,
 } from '../db/schema.js';
 import { removeOldAttendance } from './attendance.js';
 import { todayIn } from './dates.js';
@@ -62,6 +63,7 @@ export async function removeOldContent(ctx: Ctx): Promise<{ events: number; mess
   for (const { id } of oldEvents) {
     const files = await filesOfEvent(db, id);
     const documents = await documentFilesOf(db, id);
+    await db.delete(todos).where(eq(todos.eventId, id));
     await db.delete(events).where(eq(events.id, id));
     await removeFiles(config, files);
     await removeDocuments(config, documents);
@@ -87,6 +89,17 @@ export async function removeOldContent(ctx: Ctx): Promise<{ events: number; mess
     );
     removed.messages += ids.length;
   }
+
+  // ToDos without an event: from the day they were done, open ones from the last change or due date
+  await db
+    .delete(todos)
+    .where(
+      and(
+        isNull(todos.eventId),
+        lt(sql`coalesce(${todos.doneAt}, ${todos.updatedAt})`, limitTime),
+        or(isNotNull(todos.doneAt), isNull(todos.dueDate), lt(todos.dueDate, limit)),
+      ),
+    );
 
   await db.delete(notifications).where(lt(notifications.createdAt, limitTime));
   await removeOldAttendance(ctx);

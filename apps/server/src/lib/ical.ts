@@ -28,7 +28,7 @@ const compact = (day: string) => day.replaceAll('-', '');
 
 interface CalendarTodo {
   todo: { id: string; text: string; dueDate: string | null; updatedAt: Date };
-  event: { id: string; title: string };
+  event: { id: string; title: string } | null;
 }
 
 export function buildCalendar(
@@ -73,7 +73,7 @@ export function buildCalendar(
   // As whole days: many calendar apps do not show VTODO (plan 5.4)
   for (const { todo, event } of todos) {
     if (!todo.dueDate) continue;
-    const link = `${baseUrl}/termine/${event.id}`;
+    const link = event ? `${baseUrl}/termine/${event.id}` : `${baseUrl}/todos/${todo.id}`;
     lines.push(
       'BEGIN:VEVENT',
       `UID:todo-${todo.id}@fwzugsapp`,
@@ -82,7 +82,7 @@ export function buildCalendar(
       `DTEND;VALUE=DATE:${compact(addDays(todo.dueDate, 1))}`,
       `SUMMARY:${escape(`ToDo: ${todo.text}`)}`,
       'TRANSP:TRANSPARENT',
-      `DESCRIPTION:${escape(`${event.title}\n${link}`)}`,
+      `DESCRIPTION:${escape(event ? `${event.title}\n${link}` : link)}`,
       `URL:${link}`,
       'END:VEVENT',
     );

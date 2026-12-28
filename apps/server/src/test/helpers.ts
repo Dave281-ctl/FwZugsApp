@@ -27,6 +27,7 @@ const DEFAULT_MATRIX: { group: Group; permission: string }[] = [
     'events.create',
     'events.kaderArea',
     'todos.manage',
+    'todos.assign',
     'attendance.manage',
     'chat.kader',
     'chats.create',

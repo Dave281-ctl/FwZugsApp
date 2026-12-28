@@ -12,7 +12,7 @@
   import { onLive } from '../lib/live';
   import { summary } from '../lib/participants';
   import { goBack, navigate } from '../lib/router.svelte';
-  import { app, displayName } from '../lib/state.svelte';
+  import { app, can, displayName } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
   import type { EventDetail, EventThread, Status } from '../lib/types';
 
@@ -28,10 +28,9 @@
 
   const today = localToday();
 
-  // The Kader area stays folded or open as this person left it; a ToDo to show opens it
+  // The Kader area stays folded or open as this person left it
   const FOLDED = 'fwzug:kader-area-folded';
-  // svelte-ignore state_referenced_locally
-  let kaderOpen = $state(Boolean(todo) || localStorage.getItem(FOLDED) !== '1');
+  let kaderOpen = $state(localStorage.getItem(FOLDED) !== '1');
 
   function foldKader() {
     kaderOpen = !kaderOpen;
@@ -123,7 +122,13 @@
   }
 
   async function remove() {
-    if (!event || !confirm(`Termin «${event.title}» für alle löschen?`)) return;
+    if (
+      !event ||
+      !confirm(
+        `Termin «${event.title}» für alle löschen? Offene ToDos bleiben ohne Termin erhalten.`,
+      )
+    )
+      return;
     try {
       await api.del(`/api/events/${id}`);
       showToast('Termin gelöscht');
@@ -249,11 +254,15 @@
       {/if}
     {/if}
 
-    {#if event.todos && !event.kaderArea && (event.todos.canManage || event.todos.list.length > 0)}
-      <h2 class="section-title">{event.todos.canManage ? 'ToDos' : 'Deine ToDos'}</h2>
-      <div class="content todos">
-        <TodoList eventId={id} todos={event.todos} target={todo} onchange={load} />
-      </div>
+    {#if event.todos}
+      <h2 class="section-title">ToDos</h2>
+      <TodoList
+        eventId={id}
+        todos={event.todos}
+        target={todo}
+        adds={can('todos.manage') ? 'kader' : 'privat'}
+        onchange={load}
+      />
     {/if}
 
     {#if event.participants.length > 0}
@@ -320,10 +329,6 @@
               canEdit={event.kaderArea.canEdit}
               onchange={load}
             />
-          {/if}
-          {#if event.todos && (event.todos.canManage || event.todos.list.length > 0)}
-            <h3>ToDos</h3>
-            <TodoList eventId={id} todos={event.todos} target={todo} onchange={load} />
           {/if}
           <h3>Notizen</h3>
           {#if editingNotes}
@@ -431,10 +436,6 @@
 
   .pdf-actions {
     margin: 12px 12px 0;
-  }
-
-  .todos {
-    padding: 0 12px;
   }
 
   .delete {

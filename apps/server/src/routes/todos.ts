@@ -1,64 +1,139 @@
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq, gte, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { can, requirePermission, requireUser, type AuthUser } from '../auth/session.js';
+import { can, requireUser, type AuthUser } from '../auth/session.js';
 import type { Ctx } from '../context.js';
-import { todos } from '../db/schema.js';
-import { isRealDate } from '../lib/dates.js';
-import { personRef, requireEvent } from '../lib/events.js';
+import { events, todos } from '../db/schema.js';
+import { loadPersons } from '../lib/chats.js';
+import { addDays, isRealDate, todayIn } from '../lib/dates.js';
+import { isVisible, loadEvents, personRef, requireEvent, sortForList } from '../lib/events.js';
 import { HttpError, parse, requiredText } from '../lib/http.js';
 import type { Notifier } from '../lib/notifier.js';
-import { assignablePersons, todosOn } from '../lib/todos.js';
+import {
+  canCheckTodo,
+  canEditTodo,
+  linkableEvents,
+  loadTodos,
+  possibleTodos,
+  todoDto,
+  todosOn,
+  type TodoRow,
+} from '../lib/todos.js';
 
 const idParam = z.object({ id: z.uuid() });
-const MAX_PER_EVENT = 200;
+const MAX_OPEN = 500;
+/** Done ones stay in the overview for a while. */
+const DONE_DAYS = 14;
+/** Past events a ToDo can still be linked to. */
+const PAST_DAYS = 30;
 
 const todoBody = z.object({
   text: requiredText(300),
   assigneeId: z.uuid().nullable().default(null),
   dueDate: z.string().refine(isRealDate, 'kein gültiges Datum').nullable().default(null),
+  eventId: z.uuid().nullable().default(null),
+  visibility: z.enum(['privat', 'kader']).default('privat'),
 });
 
-/** ToDos of events (plan 8.1). They are read together with the event. */
+/** ToDos with or without an event (plan 8.1, 20.3). */
 export function registerTodoRoutes(app: FastifyInstance, ctx: Ctx, notifier: Notifier) {
-  const { db } = ctx;
+  const { db, config } = ctx;
 
   async function requireModule() {
     if (!(await todosOn(ctx))) throw new HttpError(404, 'Nicht gefunden');
   }
 
+  /** ToDos somebody does not see answer like missing ones. */
   async function requireTodo(viewer: AuthUser, id: string) {
     await requireModule();
-    const [todo] = await db.select().from(todos).where(eq(todos.id, id));
-    if (!todo) throw new HttpError(404, 'ToDo nicht gefunden');
-    return { todo, event: await requireEvent(ctx, viewer, todo.eventId) };
+    const [found] = await loadTodos(ctx, viewer, eq(todos.id, id));
+    if (!found) throw new HttpError(404, 'ToDo nicht gefunden');
+    return found;
   }
 
-  async function checkAssignee(e: Parameters<typeof assignablePersons>[1], id: string | null) {
-    if (id && !(await assignablePersons(ctx, e)).some((p) => p.id === id)) {
-      throw new HttpError(400, 'Diese Person sieht den Termin nicht.');
+  /** Checks a new or changed ToDo and returns what to store. */
+  async function checked(viewer: AuthUser, body: z.infer<typeof todoBody>, before?: TodoRow) {
+    if (
+      body.visibility === 'kader' &&
+      before?.visibility !== 'kader' &&
+      !can(viewer, 'todos.manage')
+    ) {
+      throw new HttpError(403, 'ToDos fürs Kader kannst du nicht erstellen.');
     }
+    if (before && before.visibility !== body.visibility && before.createdBy !== viewer.id) {
+      throw new HttpError(403, 'Wer das ToDo sieht, kann nur ändern, wer es erstellt hat.');
+    }
+    // A private ToDo for nobody would be on nobody's list
+    const assigneeId = body.assigneeId ?? (body.visibility === 'privat' ? viewer.id : null);
+    if (
+      assigneeId &&
+      assigneeId !== viewer.id &&
+      assigneeId !== before?.assigneeId &&
+      !can(viewer, 'todos.assign')
+    ) {
+      throw new HttpError(403, 'Du kannst ToDos nur dir selbst zuweisen.');
+    }
+    const changed = assigneeId !== before?.assigneeId || body.eventId !== before?.eventId;
+    const e = body.eventId && changed ? await requireEvent(ctx, viewer, body.eventId) : null;
+    if (assigneeId && changed) {
+      const person = (await loadPersons(db)).find((p) => p.id === assigneeId);
+      if (!person) throw new HttpError(400, 'Unbekannte Person');
+      if (e && !isVisible(person, e)) {
+        throw new HttpError(400, 'Diese Person sieht den Termin nicht.');
+      }
+    }
+    return { ...body, assigneeId };
   }
 
-  app.get('/api/events/:id/assignable', async (req) => {
-    const viewer = requirePermission(req, 'todos.manage');
-    const { id } = parse(idParam, req.params);
+  app.get('/api/todos', async (req) => {
+    const viewer = requireUser(req);
     await requireModule();
-    return (await assignablePersons(ctx, await requireEvent(ctx, viewer, id))).map(personRef);
+    const since = new Date(Date.now() - DONE_DAYS * 86_400_000);
+    const recent = or(isNull(todos.doneAt), gte(todos.doneAt, since));
+    const list = await loadTodos(ctx, viewer, and(possibleTodos(viewer), recent));
+    return list.map((x) => todoDto(viewer, x));
   });
 
-  app.post('/api/events/:id/todos', async (req) => {
-    const viewer = requirePermission(req, 'todos.manage');
-    const { id } = parse(idParam, req.params);
+  /** Persons and events for the form. */
+  app.get('/api/todos/options', async (req) => {
+    const viewer = requireUser(req);
+    await requireModule();
+    const today = todayIn(config.TZ);
+    const people = await loadPersons(db);
+    const list = await loadEvents(
+      db,
+      config.TZ,
+      or(
+        sql`coalesce(${events.endDate}, ${events.date}) >= ${addDays(today, -PAST_DAYS)}`,
+        and(isNull(events.date), gte(events.relevantUntil, today)),
+      ),
+    );
+    const visible = sortForList(
+      list.filter((e) => isVisible(viewer, e)),
+      today,
+    );
+    const assignable = can(viewer, 'todos.assign')
+      ? people
+      : people.filter((p) => p.id === viewer.id);
+    return {
+      people: assignable.map(personRef),
+      events: linkableEvents(viewer, visible, assignable),
+    };
+  });
+
+  app.post('/api/todos', async (req) => {
+    const viewer = requireUser(req);
     const body = parse(todoBody, req.body);
     await requireModule();
-    const e = await requireEvent(ctx, viewer, id);
-    await checkAssignee(e, body.assigneeId);
-    const [n] = await db.select({ n: count() }).from(todos).where(eq(todos.eventId, id));
-    if ((n?.n ?? 0) >= MAX_PER_EVENT) throw new HttpError(400, 'Das sind zu viele ToDos.');
+    const values = await checked(viewer, body);
+    const [n] = await db
+      .select({ n: count() })
+      .from(todos)
+      .where(and(eq(todos.createdBy, viewer.id), isNull(todos.doneAt)));
+    if ((n?.n ?? 0) >= MAX_OPEN) throw new HttpError(400, 'Das sind zu viele offene ToDos.');
     const [row] = await db
       .insert(todos)
-      .values({ ...body, eventId: id, createdBy: viewer.id })
+      .values({ ...values, createdBy: viewer.id })
       .returning();
     if (!row) throw new Error('ToDo nicht gespeichert');
     await notifier.todoAssigned(viewer.id, row);
@@ -66,14 +141,17 @@ export function registerTodoRoutes(app: FastifyInstance, ctx: Ctx, notifier: Not
   });
 
   app.put('/api/todos/:id', async (req) => {
-    const viewer = requirePermission(req, 'todos.manage');
+    const viewer = requireUser(req);
     const { id } = parse(idParam, req.params);
     const body = parse(todoBody, req.body);
-    const { todo, event } = await requireTodo(viewer, id);
-    if (body.assigneeId !== todo.assigneeId) await checkAssignee(event, body.assigneeId);
+    const { todo } = await requireTodo(viewer, id);
+    if (!canEditTodo(viewer, todo)) {
+      throw new HttpError(403, 'Dieses ToDo kannst du nur abhaken.');
+    }
+    const values = await checked(viewer, body, todo);
     const [row] = await db
       .update(todos)
-      .set({ ...body, updatedAt: new Date() })
+      .set({ ...values, updatedAt: new Date() })
       .where(eq(todos.id, id))
       .returning();
     if (row && row.assigneeId !== todo.assigneeId) await notifier.todoAssigned(viewer.id, row);
@@ -85,9 +163,7 @@ export function registerTodoRoutes(app: FastifyInstance, ctx: Ctx, notifier: Not
     const { id } = parse(idParam, req.params);
     const { done } = parse(z.object({ done: z.boolean() }), req.body);
     const { todo } = await requireTodo(viewer, id);
-    if (!can(viewer, 'todos.manage') && todo.assigneeId !== viewer.id) {
-      throw new HttpError(404, 'ToDo nicht gefunden');
-    }
+    if (!canCheckTodo(viewer, todo)) throw new HttpError(404, 'ToDo nicht gefunden');
     await db
       .update(todos)
       .set({
@@ -100,9 +176,12 @@ export function registerTodoRoutes(app: FastifyInstance, ctx: Ctx, notifier: Not
   });
 
   app.delete('/api/todos/:id', async (req) => {
-    const viewer = requirePermission(req, 'todos.manage');
+    const viewer = requireUser(req);
     const { id } = parse(idParam, req.params);
-    await requireTodo(viewer, id);
+    const { todo } = await requireTodo(viewer, id);
+    if (!canEditTodo(viewer, todo)) {
+      throw new HttpError(403, 'Dieses ToDo kannst du nur abhaken.');
+    }
     await db.delete(todos).where(eq(todos.id, id));
     return { ok: true };
   });

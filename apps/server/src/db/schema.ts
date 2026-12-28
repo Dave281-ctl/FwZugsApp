@@ -355,13 +355,17 @@ export const teamPdfs = pgTable('team_pdfs', {
 
 // --- ToDos and attendance (plan 8) ---
 
+/** privat: creator and assignee. kader: also the whole Kader and the Termin-Kader (plan 20.3). */
+export const todoVisibilityEnum = pgEnum('todo_visibility', ['privat', 'kader']);
+export type TodoVisibility = (typeof todoVisibilityEnum.enumValues)[number];
+
 export const todos = pgTable(
   'todos',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    eventId: uuid('event_id')
-      .notNull()
-      .references(() => events.id, { onDelete: 'cascade' }),
+    /** Optional: open ToDos outlive their event. */
+    eventId: uuid('event_id').references(() => events.id, { onDelete: 'set null' }),
+    visibility: todoVisibilityEnum('visibility').notNull().default('privat'),
     text: text('text').notNull(),
     assigneeId: uuid('assignee_id').references(() => users.id, { onDelete: 'set null' }),
     dueDate: date('due_date'),
@@ -371,7 +375,11 @@ export const todos = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('todos_event_idx').on(t.eventId), index('todos_assignee_idx').on(t.assigneeId)],
+  (t) => [
+    index('todos_event_idx').on(t.eventId),
+    index('todos_assignee_idx').on(t.assigneeId),
+    index('todos_created_by_idx').on(t.createdBy),
+  ],
 );
 
 /** Only who was ticked at least once, and visitors (no userId, only a name). */
