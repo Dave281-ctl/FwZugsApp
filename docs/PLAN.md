@@ -181,14 +181,13 @@ Die **Suche** (🔍) ist oben rechts in Termine, Kalender und Chats erreichbar u
 ### 5.3 Termin-Detailansicht (eigene Seite)
 
 - **Kopfbereich** (für alle): Titel, Kategorie, Datum, optional Ort mit Kartenlink, Teilnahmeknöpfe.
-- **Teilnehmende:** zuerst Kader, dann Mannschaft, je mit Status. Die Mannschaft sieht nur die Mannschaft, ohne Kader und Verantwortliche (siehe 20.1).
+- **Teilnahme:** eine Zeile mit den Zahlen. Sie öffnet «Teilnahme & Präsenz» (siehe 8.2) mit allen Personen, zuerst Kader, dann Mannschaft, je mit Status. Die Mannschaft sieht nur die Mannschaft, ohne Kader und Verantwortliche (siehe 20.1).
 - **Mannschafts-PDF** (für alle): «Übungsablauf». Es wird nicht versioniert, ein neues PDF ersetzt das alte.
 - **Kader-Bereich**: dezent anders hinterlegt, mit 🔒-Symbol und der Beschriftung «Nur Kader sichtbar». Darin liegen:
   - je nach Einstellung des Admins (siehe 7.1) das Kader-Dokument (DOCX/PDF) mit Versionsliste **oder** der Planungsstatus;
   - die ToDos. Sie erscheinen nur, wenn es welche gibt. Personen aus der Mannschaft sehen nur ihre eigenen ToDos, und diese ausserhalb des Kader-Bereichs.
   - die Kader-Notizen.
 - **Diskussion:** Knöpfe «Kader-Thread» und «Zug-Thread». Ein Thread existiert erst, wenn ihn jemand eröffnet.
-- **Präsenzliste:** ein Knopf, nur für das Kader und nur, wenn das Modul aktiv ist.
 
 ### 5.4 Kalender
 
@@ -340,12 +339,13 @@ Alle Inhalte werden nach 2 Jahren automatisch gelöscht, nur die Personen bleibe
 
 - Grosse Zeilen zum Abhaken.
 - Oben stehen Zähler: «Mannschaft 9/11 · Kader 4/5 · Gäste 2 · Total 15».
-- Ein Umschalter wechselt zwischen **Start** und **Ende**. Jede Runde hat ihre eigenen Häkchen.
+- Ein Umschalter wechselt zwischen **Anmeldung** (wer kommt; Berechtigte setzen den Status anderer), **Start** und **Ende**. Start und Ende haben je eigene Häkchen. Am Termintag öffnet sich direkt «Start».
+- Wer keine Präsenzliste führt, sieht nur die Anmeldung.
 - «＋ Gast» fügt eine Zeile mit nur einem Namen hinzu.
 - Mehrere Kader können gleichzeitig abhaken. Die Liste aktualisiert sich live.
 - Die Liste gibt es nur bei Terminen mit Datum.
 - Abgemeldete stehen abgeschwächt auf der Liste und zählen nicht als erwartet. Kommen sie trotzdem, lassen sie sich abhaken und zählen mit.
-- In der Runde «Ende» steht bei noch nicht abgehakten Personen, ob sie am Start da waren.
+- «Ende» enthält nur Personen und Gäste, die am Start abgehakt wurden. Nachzügler kommen mit «＋ Später gekommen» dazu.
 - Die Liste wird nicht ausgewertet und 30 Tage nach dem Termin automatisch gelöscht.
 
 ## 9. Benachrichtigungen

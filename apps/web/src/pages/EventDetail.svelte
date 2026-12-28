@@ -1,17 +1,16 @@
 <script lang="ts">
-  import Avatar from '../components/Avatar.svelte';
   import CategoryIcon from '../components/CategoryIcon.svelte';
   import DocumentRow from '../components/DocumentRow.svelte';
   import Icon from '../components/Icon.svelte';
   import KaderDocument from '../components/KaderDocument.svelte';
   import PlanningStatus from '../components/PlanningStatus.svelte';
-  import Sheet from '../components/Sheet.svelte';
   import TodoList from '../components/TodoList.svelte';
   import TopBar from '../components/TopBar.svelte';
   import UploadButton from '../components/UploadButton.svelte';
   import { api, errorMessage } from '../lib/api';
   import { formatDay, formatWhen, localToday } from '../lib/format';
   import { onLive } from '../lib/live';
+  import { summary } from '../lib/participants';
   import { goBack, navigate } from '../lib/router.svelte';
   import { app, displayName } from '../lib/state.svelte';
   import { showToast } from '../lib/toast.svelte';
@@ -24,32 +23,20 @@
   let error = $state('');
   let busy = $state(false);
 
-  // --- Answer for someone else: Kader for the Mannschaft, admin for everyone ---
-
-  let answering = $state<EventDetail['participants'][number] | null>(null);
-  const ANSWERS: [Status, string][] = [
-    ['dabei', 'Dabei'],
-    ['offen', 'Offen'],
-    ['abgemeldet', 'Abgemeldet'],
-  ];
-
-  async function answerFor(p: EventDetail['participants'][number], status: Status) {
-    busy = true;
-    try {
-      await api.put(`/api/events/${id}/participants/${p.id}/status`, { status });
-      answering = null;
-      await load();
-      showToast(`${displayName(p)}: ${ANSWERS.find(([v]) => v === status)?.[1]}`);
-    } catch (err) {
-      showToast(errorMessage(err), 'error');
-    } finally {
-      busy = false;
-    }
-  }
   let notes = $state('');
   let editingNotes = $state(false);
 
   const today = localToday();
+
+  // The Kader area stays folded or open as this person left it; a ToDo to show opens it
+  const FOLDED = 'fwzug:kader-area-folded';
+  // svelte-ignore state_referenced_locally
+  let kaderOpen = $state(Boolean(todo) || localStorage.getItem(FOLDED) !== '1');
+
+  function foldKader() {
+    kaderOpen = !kaderOpen;
+    localStorage.setItem(FOLDED, kaderOpen ? '0' : '1');
+  }
 
   // --- Discussion (plan 5.3). A thread only exists once someone has opened it. ---
 
@@ -90,33 +77,6 @@
   });
 
   const responsible = $derived(event?.participants.filter((p) => p.responsible) ?? []);
-  const groups = $derived(
-    [
-      { title: 'Kader', people: event?.participants.filter((p) => p.group === 'kader') ?? [] },
-      {
-        title: 'Mannschaft',
-        people: event?.participants.filter((p) => p.group === 'mannschaft') ?? [],
-      },
-    ].filter((g) => g.people.length > 0),
-  );
-
-  /** Everyone who has not declined; at unofficial events only the yes answers. */
-  const coming = (people: EventDetail['participants']) =>
-    people.filter((p) =>
-      event?.category.official ? p.status !== 'abgemeldet' : p.status === 'dabei',
-    ).length;
-
-  const totals = $derived([
-    ...groups.map((g) => ({ title: g.title, n: coming(g.people) })),
-    ...(event?.visitors == null || !event.date ? [] : [{ title: 'Gäste', n: event.visitors }]),
-  ]);
-
-  const total = $derived(totals.reduce((sum, t) => sum + t.n, 0));
-
-  function count(people: EventDetail['participants']): string {
-    return `${coming(people)} von ${people.length} ${event?.category.official ? 'nicht abgemeldet' : 'dabei'}`;
-  }
-
   async function respond(status: Status) {
     if (!event) return;
     busy = true;
@@ -289,27 +249,23 @@
       {/if}
     {/if}
 
-    {#if event.attendance}
-      <div class="card below">
-        <a class="list-item" href="/termine/{id}/praesenz">
-          <span class="leading"><Icon name="checklist" /></span>
-          <span class="grow">
-            <span class="title">Präsenzliste</span>
-            <span class="sub wrap">
-              {[{ title: 'Total', n: total }, ...totals]
-                .map((t) => `${t.title} ${t.n}`)
-                .join(' · ')}
-            </span>
-          </span>
-          <span class="muted"><Icon name="chevron" size={20} /></span>
-        </a>
-      </div>
-    {/if}
-
     {#if event.todos && !event.kaderArea && (event.todos.canManage || event.todos.list.length > 0)}
       <h2 class="section-title">{event.todos.canManage ? 'ToDos' : 'Deine ToDos'}</h2>
       <div class="content todos">
         <TodoList eventId={id} todos={event.todos} target={todo} onchange={load} />
+      </div>
+    {/if}
+
+    {#if event.participants.length > 0}
+      <div class="card below">
+        <a class="list-item" href="/termine/{id}/praesenz">
+          <span class="leading"><Icon name={event.attendance ? 'checklist' : 'people'} /></span>
+          <span class="grow">
+            <span class="title">{event.attendance ? 'Teilnahme & Präsenz' : 'Wer kommt?'}</span>
+            <span class="sub wrap">{summary(event)}</span>
+          </span>
+          <span class="muted"><Icon name="chevron" size={20} /></span>
+        </a>
       </div>
     {/if}
 
@@ -341,106 +297,63 @@
       </div>
     {/if}
 
-    {#if groups.length > 0}
-      <div class="card below totals">
-        {#if groups.length > 1}<span>Total <b>{total}</b></span>{/if}
-        {#each totals as t (t.title)}<span>{t.title} <b>{t.n}</b></span>{/each}
-      </div>
-    {/if}
-
-    {#each groups as g (g.title)}
-      <h2 class="section-title">{g.title} · {count(g.people)}</h2>
-      <div class="card">
-        {#each g.people as p (p.id)}
-          <div class={['list-item person', { away: p.status === 'abgemeldet' }]}>
-            <a class="person-link" href="/personen/{p.id}">
-              <span class={['face', { ring: p.responsible }]}><Avatar person={p} size={36} /></span>
-              <span class="grow">
-                <span class="title">
-                  {#if p.rankShort}<span class="muted">{p.rankShort}</span>{/if}
-                  {displayName(p)}
-                </span>
-                {#if p.responsible || p.eventKader}
-                  <span class="sub">
-                    {[p.responsible && 'Verantwortlich', p.eventKader && 'Termin-Kader']
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                {/if}
-              </span>
-            </a>
-            <svelte:element
-              this={p.canSet ? 'button' : 'span'}
-              class={['answer', { settable: p.canSet }]}
-              role={p.canSet ? 'button' : undefined}
-              aria-label={p.canSet ? `Teilnahme von ${displayName(p)} setzen` : undefined}
-              onclick={p.canSet ? () => (answering = p) : undefined}
-            >
-              {#if p.status === 'dabei'}
-                <span class="badge yes"><Icon name="check" size={14} /> Dabei</span>
-              {:else if p.status === 'abgemeldet'}
-                <span class="badge"><Icon name="close" size={14} /> Abgemeldet</span>
-              {:else if p.canSet}
-                <span class="badge open">Setzen</span>
-              {/if}
-            </svelte:element>
-          </div>
-        {/each}
-      </div>
-    {:else}
-      <p class="empty">Noch niemand eingeladen.</p>
-    {/each}
-
     {#if event.kaderArea}
       <section class="kader-area">
-        <h2><Icon name="lock" size={18} /> Nur Kader sichtbar</h2>
-        {#if event.kaderArea.documents}
-          <KaderDocument
-            eventId={id}
-            documents={event.kaderArea.documents}
-            canEdit={event.kaderArea.canEdit}
-            onchange={load}
-          />
-        {:else if event.kaderArea.planning}
-          <PlanningStatus
-            eventId={id}
-            planning={event.kaderArea.planning}
-            canEdit={event.kaderArea.canEdit}
-            onchange={load}
-          />
-        {/if}
-        {#if event.todos && (event.todos.canManage || event.todos.list.length > 0)}
-          <h3>ToDos</h3>
-          <TodoList eventId={id} todos={event.todos} target={todo} onchange={load} />
-        {/if}
-        <h3>Notizen</h3>
-        {#if editingNotes}
-          <form onsubmit={saveNotes}>
-            <label class="field">
-              <textarea
-                class="input"
-                aria-label="Notizen"
-                rows="6"
-                maxlength="10000"
-                bind:value={notes}></textarea>
-            </label>
-            <button class="btn btn-primary">Speichern</button>
-            <button type="button" class="btn btn-text" onclick={() => (editingNotes = false)}>
-              Abbrechen
-            </button>
-          </form>
-        {:else}
-          {#if event.kaderArea.notes}
-            <p class="text">{event.kaderArea.notes}</p>
-          {:else}
-            <p class="muted">Noch keine Notizen.</p>
+        <h2>
+          <button class="fold" aria-expanded={kaderOpen} onclick={foldKader}>
+            <Icon name="lock" size={18} /> Nur Kader sichtbar
+            <span class="arrow"><Icon name={kaderOpen ? 'up' : 'down'} size={20} /></span>
+          </button>
+        </h2>
+        {#if kaderOpen}
+          {#if event.kaderArea.documents}
+            <KaderDocument
+              eventId={id}
+              documents={event.kaderArea.documents}
+              canEdit={event.kaderArea.canEdit}
+              onchange={load}
+            />
+          {:else if event.kaderArea.planning}
+            <PlanningStatus
+              eventId={id}
+              planning={event.kaderArea.planning}
+              canEdit={event.kaderArea.canEdit}
+              onchange={load}
+            />
           {/if}
-          {#if event.kaderArea.canEdit}
-            <div class="button-row">
-              <button class="btn btn-outline" onclick={editNotes}>
-                <Icon name="note" size={20} /> Notizen bearbeiten
+          {#if event.todos && (event.todos.canManage || event.todos.list.length > 0)}
+            <h3>ToDos</h3>
+            <TodoList eventId={id} todos={event.todos} target={todo} onchange={load} />
+          {/if}
+          <h3>Notizen</h3>
+          {#if editingNotes}
+            <form onsubmit={saveNotes}>
+              <label class="field">
+                <textarea
+                  class="input"
+                  aria-label="Notizen"
+                  rows="6"
+                  maxlength="10000"
+                  bind:value={notes}></textarea>
+              </label>
+              <button class="btn btn-primary">Speichern</button>
+              <button type="button" class="btn btn-text" onclick={() => (editingNotes = false)}>
+                Abbrechen
               </button>
-            </div>
+            </form>
+          {:else}
+            {#if event.kaderArea.notes}
+              <p class="text">{event.kaderArea.notes}</p>
+            {:else}
+              <p class="muted">Noch keine Notizen.</p>
+            {/if}
+            {#if event.kaderArea.canEdit}
+              <div class="button-row">
+                <button class="btn btn-outline" onclick={editNotes}>
+                  <Icon name="note" size={20} /> Notizen bearbeiten
+                </button>
+              </div>
+            {/if}
           {/if}
         {/if}
       </section>
@@ -453,32 +366,6 @@
     {/if}
   {/if}
 </div>
-
-{#if answering}
-  {const p = $derived(answering)}
-  <Sheet title="Teilnahme von {displayName(p)}" onclose={() => (answering = null)}>
-    <div class="content answers">
-      {#each ANSWERS as [value, label] (value)}
-        <button
-          class={[
-            'btn btn-block',
-            { 'btn-primary': p.status === value, 'btn-outline': p.status !== value },
-          ]}
-          disabled={busy}
-          onclick={() => answerFor(p, value)}
-        >
-          {label}
-        </button>
-      {/each}
-      <p class="hint">
-        {event?.category.official
-          ? 'Bei offiziellen Terminen zählt «Offen» als dabei.'
-          : 'Bei inoffiziellen Terminen zählt nur «Dabei».'}
-        Die Person sieht die Änderung in ihrer Terminliste.
-      </p>
-    </div>
-  </Sheet>
-{/if}
 
 <style>
   .head {
@@ -518,70 +405,28 @@
     color: #fff;
   }
 
-  .wrap {
-    white-space: normal;
-  }
-
-  .totals {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 4px 16px;
-    padding: 12px 16px;
-  }
-
-  .face {
-    display: flex;
-    border-radius: 50%;
-  }
-
-  .face.ring {
-    box-shadow: 0 0 0 2px var(--color-primary);
-  }
-
-  .person {
-    padding-right: 12px;
-  }
-
-  .person-link {
-    flex: 1;
-    min-width: 0;
+  .fold {
     display: flex;
     align-items: center;
-    gap: 12px;
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .person.away .person-link {
-    opacity: 0.55;
-  }
-
-  .answer {
-    display: flex;
+    gap: 6px;
+    width: 100%;
+    min-height: 44px;
+    margin: -12px 0;
     padding: 0;
     border: 0;
     background: none;
-    font: inherit;
     color: inherit;
-  }
-
-  button.answer {
-    min-height: 44px;
-    align-items: center;
+    font: inherit;
     cursor: pointer;
   }
 
-  button.answer .badge {
-    border: 1.5px dashed var(--border);
+  .arrow {
+    display: flex;
+    margin-left: auto;
   }
 
-  .badge.open {
-    color: var(--text-muted);
-  }
-
-  .answers .btn-block + .btn-block {
-    margin-top: 8px;
+  .wrap {
+    white-space: normal;
   }
 
   .pdf-actions {
