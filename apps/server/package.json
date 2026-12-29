@@ -22,7 +22,7 @@
     "exif-reader": "^2.0.3",
     "fastify": "^5.12.10",
     "fflate": "^0.8.4",
-    "nodemailer": "^10.6.8",
+    "nodemailer": "^11.4.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "sharp": "^0.35.6",
